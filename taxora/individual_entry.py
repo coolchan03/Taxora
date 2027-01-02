@@ -8,7 +8,7 @@ from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS
 from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
 from taxora.individual_filing_1a import CAR_FACTS
-from taxora.individual_filing_savings import SAVER_FACTS_2026
+from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -19,7 +19,7 @@ _BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11
                       ("26", "Wages paid"))
 NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
               "other income, adjustment or credit; tips, overtime or car loan deduction that is not entered here; "
-              "marketplace insurance; household employee; tax-exempt interest; dependent care or employer HSA; "
+              "marketplace insurance; household employee; tax-exempt interest; dependent care benefits; an HSA that is not entered here; "
               "deceased filer; identity protection PIN; nonresident or dual-status alien; main home outside the U.S.")
 
 _PERSON = [("first", "First name and middle initial", "text"), ("last", "Last name", "text"),
@@ -54,6 +54,15 @@ _AOC = ("Credit claimed for this student in 4 earlier years", "At least half-tim
 
 def _person(who, title):
     return (title, [(f"{who}.{name}", label, kind) for name, label, kind in _PERSON])
+
+
+def _hsa(entry):
+    return [(f"{entry}.age_55", "The owner was 55 or older at the end of the year", "bool"),
+            (f"{entry}.contributions", "Contributions we made ourselves for the year, 0 if none", "text"),
+            (f"{entry}.employer", "Contributions through an employer (W-2 box 12, code W), 0 if none", "text"),
+            (f"{entry}.distributions", "Money taken out in the year (Form 1099-SA box 1), 0 if none", "text"),
+            (f"{entry}.medical_expenses", "Medical costs paid with that money, 0 if none", "text"),
+            (f"{entry}.free_of_the_20_percent_tax", "If some was spent on other things: the part taken out after age 65, disability or death", "text")]
 
 
 SECTIONS = (
@@ -120,6 +129,18 @@ SECTIONS = (
         + [("car_loans.facts_true", "All of these are true: the loan started after 2024 and is a first lien on the vehicle; I bought it new "
             "for personal use, not leased; final assembly was in the United States; it is a car, van, SUV, pickup or motorcycle under "
             "14,000 pounds; the lender is not related to me; the interest is not deducted anywhere else", "bool")])]
+    + [("Health savings account (2026 only)",
+        [("has_hsa", "I, or my spouse on a joint return, had a health savings account (HSA)", "bool"),
+         ("hsa.owner", "Whose HSA", ("taxpayer", "spouse")), ("hsa.coverage", "Health plan coverage", ("self", "family")),
+         ("hsa.self_only_months", "Only if coverage changed in the year: months with self-only coverage", "text"),
+         ("hsa.family_months", "Only if coverage changed in the year: months with family coverage", "text"),
+         ("hsa.december", "Only if coverage changed in the year: coverage on December 1 (self, family or none)", "text"), *_hsa("hsa"),
+         ("hsa.facts_true", "All of these are true: the plan was a high-deductible health plan; no Medicare or other coverage that rules out "
+          "an HSA; contributions were made by April 15, 2027; no Archer MSA, IRA transfer, rollover or extra contribution taken back out; no "
+          "HSA amount from an earlier year became taxable because coverage ended", "bool")]),
+       ("The other spouse's health savings account (2026 only)",
+        [("has_second_hsa", "Each of us had our own HSA, with the same coverage all year", "bool"), *_hsa("second_hsa"),
+         ("second_hsa.family_limit_share", "Family coverage: the other spouse's share of the $8,750 limit (half is 4,375)", "text")])]
     + [("Retirement savings credit (2026 only)",
         [(f"savers_credit.{who}.{name}", f"{whose} {label}", "text") for who, whose in (("taxpayer", "You:"), ("spouse", "Spouse:"))
          for name, label in (("ira", "IRA and ABLE contributions for 2026, 0 if none"), ("deferrals", "401(k) and similar deferrals, 0 if none"))]
@@ -283,6 +304,23 @@ def build(values):
                     for n in range(limit)]
             q[name] = {rows_name: [row for row in rows if any(row.values())],
                        "facts": dict.fromkeys(facts, found.get("facts_true") == "1")}
+    for entry in ("hsa", "second_hsa"):
+        if not on(f"has_{entry}") or entry == "second_hsa" and "hsa" not in q:
+            continue
+        typed = part(f"{entry}.")
+        account = {**{name: typed.get(name, "") for name in HSA_AMOUNTS}, "age_55_by_end_of_2026": typed.get("age_55") == "1",
+                   **{name: typed[name] for name in (FREE, SHARE) if name in typed}}
+        if entry == "hsa":
+            months = {name: typed[name] for name in ("self_only_months", "family_months", "december") if name in typed}
+            count = lambda text: int(text) if text.isdigit() else text
+            account.update(owner=typed.get("owner") or "taxpayer", same_coverage_all_year=not months,
+                           facts={**dict.fromkeys(HSA_FACTS_2026, typed.get("facts_true") == "1"), ONE_HSA: not on("has_second_hsa")})
+            if months:
+                account["part_year"] = {**{name: count(months.get(name, "0")) for name in ("self_only_months", "family_months")},
+                                        "december": months.get("december", "")}
+        if "part_year" not in account:
+            account["coverage"] = typed.get("coverage") or (q["hsa"].get("coverage", "self") if entry == "second_hsa" else "self")
+        q[entry] = account
     saved = part("savers_credit.")
     if saved:
         q["savers_credit"] = {

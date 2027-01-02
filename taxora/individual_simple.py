@@ -82,7 +82,7 @@ PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "co
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
          "business", "adjustments",
-         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care", "savers_credit", *individual_additional_2026.ENTRIES}
+         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care", "savers_credit", "hsa", "second_hsa", *individual_additional_2026.ENTRIES}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600, "mfs": 1600}
@@ -162,8 +162,8 @@ def _checked(q):
         raise _no("filing_status must be single, mfj, mfs or hoh.")
     if year == 2026:
         _only_2026(q)
-    elif {"child_care", "savers_credit", *individual_additional_2026.ENTRIES} & set(q):
-        raise _no("This kind of return file takes child_care, savers_credit, tips, overtime and car_loans only for 2026.", "Use the full 2025 screen, which figures them.")
+    elif {"child_care", "savers_credit", "hsa", "second_hsa", *individual_additional_2026.ENTRIES} & set(q):
+        raise _no("This kind of return file takes child_care, savers_credit, hsa, tips, overtime and car_loans only for 2026.", "Use the full 2025 screen, which figures them.")
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
     _separate(q)
@@ -247,6 +247,7 @@ def _checked(q):
     limit = YEARS[_year(q)]["educator"]
     income["lived_apart"] = q["filing_status"] == "mfs" and q["mfs"]["lived_apart_all_year"]
     income["educator"] = -(min(adjust["educator_expenses"], limit) + min(adjust["spouse_educator_expenses"], limit))
+    income["hsa_income"], income["hsa_deduction"] = individual_filing_savings.hsa_income(q), -individual_filing_savings.hsa_deduction(q)
     if adjust["student_loan_interest"] and q["filing_status"] == "mfs":
         raise _no("The student loan interest deduction is not allowed on a separate return.",
                   "Remove student_loan_interest.")
@@ -359,7 +360,7 @@ def _only_2026(q):
         raise _no("The 2026 Form 1040 asks: give citizen_or_work_authorized true or false for each filer.")
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction")
 
 
 def _social_security(status, income):
@@ -423,8 +424,8 @@ def _itemized(q, agi, standard):
 
 def _schedule1(income):
     """The entered Schedule 1 amounts, or None."""
-    part1 = {"7": f"{income['unemployment']:.2f}"} if income["unemployment"] else {}
-    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("21", income["student_loan"]))
+    part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"])) if value}
+    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("21", income["student_loan"]))
              if value}
     out = {**({"part1": part1} if part1 else {}), **({"part2": part2} if part2 else {})}
     return out or None
@@ -599,6 +600,7 @@ def _compute(q):
                "26": payments["estimated_payments"], "30": 0}
     capital = _capital(q, income)
     education = individual_education.checked(q, year)
+    spent = Decimal(individual_filing_savings.hsa_tax(q).get("17c", "0"))            # 20%; Schedule 2 line 13c for 2026
     given = dict(filing_status=q["filing_status"], itemized=bool(itemized), tax_year=year,
                                 schedule_a_line7=f"{itemized['7']:.2f}" if itemized else None,
                                 lines={line: f"{Decimal(v):.2f}" for line, v in entered.items()},
@@ -607,6 +609,7 @@ def _compute(q):
                                 schedule_c=income["schedule_c"], schedule_se=income["schedule_se"],
                                 qbi=_qbi(q, income, year),
                                 schedule1=_schedule1(income),
+                                schedule2={"13c": f"{spent:.2f}"} if spent else None,
                                 amt={"schedule1a_line43": senior["43"]} if year == 2026 and senior
                                 else {"schedule1a_line37": senior["37"]} if senior else None)
     result = form1040_from_data(**given)
@@ -623,7 +626,7 @@ def _compute(q):
         result = form1040_from_data(**given, schedule3=schedule3)
     lines = dict(result["form1040"])
     se_tax = Decimal(income["schedule_se"]["lines"]["12"]) if income["schedule_se"] else Decimal(0)
-    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax:
+    if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax + spent:
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
     money = lambda v: f"{Decimal(v):.2f}"
     lines.update({"1a": money(income["wages"]), "2a": "0.00", "4a": money(income["ira_distributions"]),

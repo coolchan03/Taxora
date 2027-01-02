@@ -683,3 +683,98 @@ def test_the_entry_form_takes_the_2026_extra_deductions():
     got, want = individual_entry.build(typed), extra_deductions()
     assert [got[k] for k in ("tips", "overtime", "car_loans")] == [want[k] for k in ("tips", "overtime", "car_loans")]
     assert got["confirm"]["tips_overtime_or_car_loan_deduction"] is True
+
+
+HSA_2026 = {name: True for name in (
+    "high_deductible_health_plan", "no_other_disqualifying_coverage_or_medicare", "contributions_made_by_april_15_2027",
+    "only_one_filer_has_an_hsa", "no_archer_msa_or_ira_funding_distribution", "no_rollover_or_excess_withdrawn",
+    "no_testing_period_failed_in_2026")}
+
+
+def health(q=None, **change):
+    """Single, 55 or older, self-only: 4,000 of their own and 1,000 from the employer, within 4,400 + 1,000."""
+    q = to_2026(q or single())
+    q["income"] = {"wages": "60000", "medicare_wages": "60000"}
+    q["hsa"] = {"owner": "taxpayer", "same_coverage_all_year": True, "coverage": "self", "age_55_by_end_of_2026": True,
+                "contributions": "4000", "employer": "1000", "distributions": "700", "medical_expenses": "900", "facts": dict(HSA_2026), **change}
+    return q
+
+
+def both_health(share="3000"):
+    q = health(joint(), coverage="family", age_55_by_end_of_2026=False, contributions="3000", distributions="0", medical_expenses="0")
+    q["hsa"]["facts"]["only_one_filer_has_an_hsa"] = False
+    q["second_hsa"] = {"coverage": "family", "age_55_by_end_of_2026": True, "contributions": "4000", "employer": "0",
+                       "distributions": "300", "medical_expenses": "300", "family_limit_share": share}
+    return q
+
+
+def health_pages(q):
+    from taxora import individual_2026 as year
+    from taxora.individual_filing_savings import hsas
+    return [{key: text for (_page, key), text in year._form8889(q, who, done).items()} for who, done in hsas(q)]
+
+
+def test_the_2026_hsa_deduction_matches_the_hand_figures():
+    """56,000 - 16,100 = 39,900: 1,240 + 12% x (39,925 - 12,400) = 4,543."""
+    assert amounts(health(), "10", "11a", "15", "16", "23") == [4000, 56000, 39900, 4543, 0]
+    [page] = health_pages(health())
+    assert [Decimal(page[n]) for n in ("2", "3", "5", "6", "8", "9", "11", "12", "13", "14a", "14c", "15", "16")] \
+        == [4000, 5400, 5400, 5400, 5400, 1000, 1000, 4400, 4000, 700, 700, 900, 0]
+    assert page["1.self"] == "X" and not {"1.family", "17a", "17b"} & set(page)
+
+
+def test_2026_hsa_money_spent_on_other_things_is_taxed():
+    """62,100 - 4,000 - 16,100 = 42,000: 1,240 + 12% x (42,025 - 12,400) = 4,795. 20% of 2,100 is 420."""
+    q = health(distributions="3000", free_of_the_20_percent_tax="0")
+    assert amounts(q, "8", "11a", "16", "23", "24") == [2100, 58100, 4795, 420, 5215]
+    assert Decimal(health_pages(q)[0]["17b"]) == 420
+    q["hsa"]["free_of_the_20_percent_tax"] = "2100"
+    assert amounts(q, "8", "23") == [2100, 0] and health_pages(q)[0]["17a"] == "X"
+
+
+def test_two_spouses_with_hsas_share_the_2026_family_limit():
+    """The first may put in 8,750 - 3,000 = 5,750; the second 3,000 + 1,000 = 4,000."""
+    one, two = health_pages(both_health())
+    assert [Decimal(one[n]) for n in ("3", "6", "8", "13")] == [8750, 5750, 5750, 3000]
+    assert [Decimal(two[n]) for n in ("3", "6", "7", "8", "13")] == [8750, 3000, 1000, 4000, 4000]
+    assert [one["w_ssn"], two["w_ssn"]] == ["000-00-0001", "000-00-0002"]
+    assert amounts(both_health(), "10") == [7000]
+
+
+@pytest.mark.parametrize("change, why", [
+    (lambda q: q["hsa"].update(contributions="4401"), "over the 2026 limit"),
+    (lambda q: q["hsa"].update(contributions="4401", excess_left_in_the_account={}), "excess"),
+    (lambda q: q["hsa"]["facts"].update(no_testing_period_failed_in_2026=False), "no_testing_period_failed_in_2026"),
+    (lambda q: q["hsa"].update(distributions="3000"), "20_percent"),
+    (lambda q: [q["hsa"].update(age_55_by_end_of_2026=False, contributions="1"), q["taxpayer"].update(born_before_1962=True),
+                q["confirm"].update(age_65_or_blind=True)], "age 65"),
+    (lambda q: [q.pop("tax_year"), q.pop("citizen_or_work_authorized")], "full 2025 screen"),
+])
+def test_a_2026_hsa_it_cannot_figure_is_refused(change, why):
+    q = health()
+    change(q)
+    with pytest.raises(ValueError, match=why):
+        f.compute(q)
+
+
+def test_the_2026_hsa_copy_has_a_form_for_each_spouse_in_order():
+    from io import BytesIO
+    from pypdf import PdfReader
+    text = [p.extract_text() for p in PdfReader(BytesIO(f.build_pdf(both_health(), templates(), approval=approve(both_health())))).pages]
+    assert sum("Health Savings Accounts (HSAs)" in t for t in text) == 2
+
+
+def test_the_entry_form_takes_2026_hsas():
+    from taxora import individual_entry
+    typed = {"tax_year": "2026", "filing_status": "mfj", "has_hsa": "1", "hsa.owner": "taxpayer", "hsa.coverage": "family",
+             "hsa.contributions": "3000", "hsa.employer": "1000", "hsa.distributions": "0", "hsa.medical_expenses": "0", "hsa.facts_true": "1",
+             "has_second_hsa": "1", "second_hsa.age_55": "1", "second_hsa.contributions": "4000", "second_hsa.employer": "0",
+             "second_hsa.distributions": "300", "second_hsa.medical_expenses": "300", "second_hsa.family_limit_share": "3000"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)
+    assert (got["hsa"], got["second_hsa"]) == (both_health()["hsa"], both_health()["second_hsa"])
+    typed = {k: v for k, v in typed.items() if "second" not in k}
+    typed |= {"filing_status": "single", "hsa.coverage": "self", "hsa.self_only_months": "5", "hsa.december": "none"}
+    got = individual_entry.build(typed)["hsa"]
+    assert got["part_year"] == {"self_only_months": 5, "family_months": 0, "december": "none"}
+    assert "coverage" not in got and got["same_coverage_all_year"] is False and "hsa" not in individual_entry.build({"hsa.owner": "taxpayer"})

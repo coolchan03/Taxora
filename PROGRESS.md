@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: health savings accounts on a mailed 2026 Form 1040
+
+- **`individual_filing_savings.hsas`** now takes 2026 accounts, one for each spouse. Hand check: 60,000 of wages less 4,000 and 16,100
+  leaves 39,900, and the tax is 4,543. Money spent on other things adds income and 20%, on Schedule 2 line 13c.
+- **Checked:** Schedules 1 and 2, Form 8889 and the phone screen were looked at.
+
 ## 2027-01-02: tips, overtime and car loan interest on a mailed 2026 Form 1040
 
 - **`individual_additional_2026`** checks the entries and fills Schedule 1-A Parts II to VI. Hand check: 60,000 of wages less 16,100

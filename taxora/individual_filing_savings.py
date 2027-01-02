@@ -1,16 +1,17 @@
-"""The saver's credit (Form 8880) and a health savings account (Form 8889) on a 2025 Form 1040 filing copy.
+"""The saver's credit (Form 8880) and health savings accounts (Form 8889) on a 2025 or 2026 Form 1040 filing copy.
 
 `form8880_savers_credit` and `form8889` figure the lines; this module checks the entries and fills the forms. Sources:
 f8880--2025.pdf with its instructions, f8889--2025.pdf and i8889--2025.pdf, all pinned.
 
 HSA money not spent on medical costs is income on Schedule 1 line 8f, and owes 20% more on Schedule 2 line 17c unless it was taken
-out after age 65, disability or death. Refused rather than guessed: two HSAs on one return, contributions over the limit, and a saver's credit that comes to nothing.
+out after age 65, disability or death. For 2026 `form8889` names its own sources. Refused rather than guessed: HSA
+money over the 2026 limit, and a saver's credit that comes to nothing.
 """
 from decimal import Decimal
 
 from .form8880_savers_credit import savers_credit
 from .form5329 import part7
-from .form8889 import FAMILY, form8889
+from .form8889 import FAMILY, LIMITS, form8889
 from .individual_schedules import _no, _whole_amount, header
 
 SAVER_FACTS = ("no_contributor_was_a_student_or_born_after_january_1_2008", "rollovers_and_employer_contributions_left_out",
@@ -20,14 +21,15 @@ SAVER_FACTS_2026 = ("no_contributor_was_a_student_or_born_after_january_1_2009",
 HSA_FACTS = ("high_deductible_health_plan", "no_other_disqualifying_coverage_or_medicare",
              "contributions_made_by_april_15_2026", "only_one_filer_has_an_hsa", "no_archer_msa_or_ira_funding_distribution",
              "no_rollover_or_excess_withdrawn", "no_testing_period_failed_in_2025")
+HSA_FACTS_2026 = tuple(fact.replace("2026", "2027").replace("2025", "2026") for fact in HSA_FACTS)
 HSA_AMOUNTS = ("contributions", "employer", "distributions", "medical_expenses")
-HSA = {"owner", "same_coverage_all_year", "age_55_by_end_of_2025", "facts", *HSA_AMOUNTS}
+HSA = {"owner", "same_coverage_all_year", "facts", *HSA_AMOUNTS}            # and age_55_by_end_of_ the tax year
 FREE = "free_of_the_20_percent_tax"  # needed when some of the money was not spent on medical costs
 ONE_HSA = "only_one_filer_has_an_hsa"
 SHARE = "family_limit_share"                   # the second owner's part of the family limit, Form 8889 line 6
 EXCESS = "excess_left_in_the_account"           # contributions over the limit that stay in: Form 5329 Part VII
 EXCESS_FACTS = ("none_over_the_limit_from_2024",)
-FAMILY_LIMIT = Decimal(FAMILY) / 100
+FAMILY_LIMIT = {2025: Decimal(FAMILY) / 100, 2026: Decimal(LIMITS[2026][1]) / 100}
 IRA_LIMIT = Decimal("8000")  # with the extra $1,000 at 50
 
 
@@ -56,7 +58,7 @@ def _months(given):
     left = {"self": own, "family": family, "none": 12 - own - family}
     if not left.get(december):
         raise _no("hsa part_year december must be self, family or none, and agree with the month counts.",
-                  "Give the coverage on December 1, 2025.")
+                  "Give the coverage on December 1 of the tax year.")
     left[december] -= 1
     return [kind for kind, count in left.items() for _ in range(count)] + [december]
 
@@ -73,9 +75,11 @@ def hsas(q):
     if "hsa" not in q:
         return []
     given, second = q["hsa"], q.get("second_hsa")
+    year = q.get("tax_year", 2025)
+    asked, most = HSA | {f"age_55_by_end_of_{year}"}, FAMILY_LIMIT[year]
     if type(given) is dict and type(given.get("same_coverage_all_year")) is not bool:
         raise _no("hsa same_coverage_all_year must be true or false.")
-    wanted = HSA | {"coverage" if type(given) is not dict or given["same_coverage_all_year"] else "part_year"}
+    wanted = asked | {"coverage" if type(given) is not dict or given["same_coverage_all_year"] else "part_year"}
     if type(given) is not dict or set(given) - {FREE, EXCESS} != wanted:
         raise _no("hsa needs exactly: " + ", ".join(sorted(wanted)) + ".")
     facts = given["facts"]
@@ -83,17 +87,17 @@ def hsas(q):
         if facts.get(ONE_HSA) is not False:
             raise _no(f"There is a second_hsa, so the hsa fact {ONE_HSA} must be false.")
         facts = {**facts, ONE_HSA: True}
-    _facts(facts, HSA_FACTS, "hsa")
+    _facts(facts, HSA_FACTS if year == 2025 else HSA_FACTS_2026, "hsa")
     owner = given["owner"]
     if owner not in ("taxpayer", "spouse") or owner not in q:
         raise _no("hsa owner must be taxpayer, or spouse on a joint return.")
     if second is None:
         return [(owner, _account(q, "hsa", given, owner, _months(given)))]
     if not given["same_coverage_all_year"]:
-        raise _no("Two HSAs need the same coverage in every month of 2025.", "Prepare both Forms 8889 by hand.")
+        raise _no("Two HSAs need the same coverage in every month of the year.", "Prepare both Forms 8889 by hand.")
     months = _months(given)
     family = months[0] == "family"
-    keys = (HSA - {"owner", "same_coverage_all_year", "facts"}) | {"coverage"} | ({SHARE} if family else set())
+    keys = (asked - {"owner", "same_coverage_all_year", "facts"}) | {"coverage"} | ({SHARE} if family else set())
     if type(second) is not dict or second.get("coverage") not in ("self", "family"):
         raise _no("second_hsa coverage must be self or family.")
     if second["coverage"] != given["coverage"]:
@@ -103,20 +107,21 @@ def hsas(q):
     shares = (None, None)
     if family:
         share = _whole_amount(second[SHARE], f"second_hsa {SHARE}")
-        if share > FAMILY_LIMIT:
-            raise _no(f"second_hsa {SHARE} can't be more than the family limit of ${FAMILY_LIMIT:,.0f}.")
-        shares = (FAMILY_LIMIT - share, share)
+        if share > most:
+            raise _no(f"second_hsa {SHARE} can't be more than the family limit of ${most:,.0f}.")
+        shares = (most - share, share)
     other = "spouse" if owner == "taxpayer" else "taxpayer"
     return [(owner, _account(q, "hsa", given, owner, months, shares[0])),
             (other, _account(q, "second_hsa", second, other, months, shares[1]))]
 
 
 def _account(q, entry, given, owner, months, share=None):
-    older = given["age_55_by_end_of_2025"]
+    year = q.get("tax_year", 2025)
+    older = given[f"age_55_by_end_of_{year}"]
     if type(older) is not bool:
-        raise _no(f"{entry} age_55_by_end_of_2025 must be true or false.")
-    if not older and q.get("age_blind", {}).get(owner, {}).get("born_before_1961_01_02"):
-        raise _no(f"{entry} age_55_by_end_of_2025 disagrees with the age 65 answer.")
+        raise _no(f"{entry} age_55_by_end_of_{year} must be true or false.")
+    if not older and (q.get("age_blind", {}).get(owner, {}).get("born_before_1961_01_02") or q[owner].get("born_before_1962")):
+        raise _no(f"{entry} age_55_by_end_of_{year} disagrees with the age 65 answer.")
     amount = {name: _whole_amount(given[name], f"{entry} {name}") for name in HSA_AMOUNTS}
     if not any(amount[name] for name in HSA_AMOUNTS[:3]):
         raise _no(f"{entry} has nothing to report.", f"Remove the {entry} entry.")
@@ -134,11 +139,14 @@ def _account(q, entry, given, owner, months, share=None):
     split = {} if share is None else {"spouse_separate_hsa_family": True, "line6_share": f"{share:.2f}"}
     done = form8889(months=months, age_55_or_older=older, married="spouse" in q, line2=text["contributions"],
                     line9_employer=text["employer"], line14a=text["distributions"], line15=text["medical_expenses"],
-                    excepted_distributions=f"{free:.2f}", **split)
-    limit = f"over the 2025 limit of ${Decimal(done['lines']['8']):,.2f}"
+                    excepted_distributions=f"{free:.2f}", tax_year=year, **split)
+    limit = f"over the {year} limit of ${Decimal(done['lines']['8']):,.2f}"
     if Decimal(done["excess_employer_contributions"]):
         raise _no(f"The {owner}'s employer put in HSA money {limit}.", "Prepare Forms 8889 and 5329 by hand.")
     over = Decimal(done["excess_contributions"])
+    if year == 2026 and (over or EXCESS in given):       # Form 5329 is not on 2026 copies
+        raise _no(f"The {owner}'s HSA contributions are {limit}." if over else f"{entry} {EXCESS} is not taken for 2026.",
+                  "Take out the excess before the due date, or prepare Form 5329 by hand." if over else f"Remove {EXCESS}.")
     if over and EXCESS not in given:
         raise _no(f"The {owner}'s HSA contributions are {limit}.",
                   f"Take out the excess before the due date, or give {entry} {EXCESS} to pay the 6% tax on it.")

@@ -139,6 +139,12 @@ def _form8880(q, saver):
     return page
 
 
+def _form8889(q, owner, done):
+    """One owner's Form 8889, with the 2026 map's box names."""
+    boxes = {"w1": "w_name", "w2": "w_ssn", "cb1": "1.self", "cb2": "1.family", "cb3": "17a"}
+    return {(page, boxes.get(key, key)): text for (page, key), text in savings.hsa_values(q, owner, done).items()}
+
+
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
           education=None, care=None, saver=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
@@ -184,12 +190,13 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
             values = {k: v for k, v in values.items() if not k.startswith(("16b", "17", "18", "19", "2"))}
             checks = [c for c in checks if c[0] == 1]
         parts.append(("1040s8", {**review._page_values("1040s8", values, checks), **named}))
+    parts += [("8863", page) for page in education or ()]
+    parts += [("8889", _form8889(q, who, done)) for who, done in savings.hsas(q)]
     if saver:
         parts.append(("8880", {**_form8880(q, saver), **named}))
     if income["schedule_c"] and (review._nonzero(data, "13a")
                                  or any(Decimal(result["trace"]["qbi"]["line_candidates"].get(k) or "0") for k in ("2", "18"))):
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names)))
-    parts += [("8863", page) for page in education or ()]
     writer = PdfWriter()
     seen = set()
     for form, values in parts:
