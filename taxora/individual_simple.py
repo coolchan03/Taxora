@@ -25,6 +25,7 @@ from pypdf import PdfReader, PdfWriter
 
 from . import individual_2026
 from . import individual_care_2026
+from . import individual_additional_2026
 from . import individual_education
 from . import individual_filing_savings
 from . import individual_simple_business as individual_business
@@ -81,7 +82,7 @@ PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "co
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
          "business", "adjustments",
-         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care", "savers_credit"}
+         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care", "savers_credit", *individual_additional_2026.ENTRIES}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600, "mfs": 1600}
@@ -161,8 +162,8 @@ def _checked(q):
         raise _no("filing_status must be single, mfj, mfs or hoh.")
     if year == 2026:
         _only_2026(q)
-    elif {"child_care", "savers_credit"} & set(q):
-        raise _no("This kind of return file takes child_care and savers_credit only for 2026.", "Use the full 2025 screen, which figures both.")
+    elif {"child_care", "savers_credit", *individual_additional_2026.ENTRIES} & set(q):
+        raise _no("This kind of return file takes child_care, savers_credit, tips, overtime and car_loans only for 2026.", "Use the full 2025 screen, which figures them.")
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
     _separate(q)
@@ -181,7 +182,8 @@ def _checked(q):
     # has_dependents is true exactly when dependents are listed; every other answer is false.
     flagged = _flags(q)
     listed = {"has_dependents": bool(dependents), "age_65_or_blind": any(flagged.values()),
-              "claims_earned_income_credit": "earned_income_credit" in q, "itemizes": "itemized" in q}
+              "claims_earned_income_credit": "earned_income_credit" in q, "itemizes": "itemized" in q,
+              "tips_overtime_or_car_loan_deduction": any(name in q for name in individual_additional_2026.ENTRIES)}
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict
                   or confirm.get(name) is not listed.get(name, False)]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
@@ -585,15 +587,15 @@ def _compute(q):
            for who in ("taxpayer", "spouse") if who in q}
     if status == "mfs":                                  # the senior deduction needs a joint return
         old = {}
-    if any(old.values()) and year == 2026:
-        senior = individual_2026.senior_deduction(status, _agi(status, income), old)
+    if year == 2026:
+        senior = individual_additional_2026.figure(q, income["wages"], _agi(status, income), old)
     elif any(old.values()):
         senior = schedule_1a(filing_status=status, line1=f"{_agi(status, income):.2f}", reviewed=True,
                              line36a_eligible=bool(old.get("taxpayer")), line36b_eligible=bool(old.get("spouse")))
     itemized = _itemized(q, _agi(status, income), standard)
     entered = {"1z": income["wages"], "2b": income["interest"], "3a": income["qualified_dividends"],
                "3b": income["dividends"], "4b": income["ira_taxable"], "5b": income["pensions_taxable"], "6b": social,
-               "12e": itemized["17"] if itemized else standard, "13b": senior["43" if year == 2026 else "38"] if senior else 0, "25d": withheld,
+               "12e": itemized["17"] if itemized else standard, "13b": senior["44" if year == 2026 else "38"] if senior else 0, "25d": withheld,
                "26": payments["estimated_payments"], "30": 0}
     capital = _capital(q, income)
     education = individual_education.checked(q, year)

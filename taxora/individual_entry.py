@@ -4,8 +4,10 @@ build() turns what was typed into the return file taxora.individual_simple takes
 checking, so nothing is validated twice here.
 """
 from taxora.form8863 import AOC_QUESTIONS
+from taxora.individual_additional_2026 import EMPLOYERS, ENTRIES, OVERTIME_FACTS, TIP_FACTS
 from taxora.individual_business import STOCK_FACTS, VEHICLE_ANSWERS
 from taxora.individual_care_2026 import FACTS as CARE_FACTS
+from taxora.individual_filing_1a import CAR_FACTS
 from taxora.individual_filing_savings import SAVER_FACTS_2026
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
@@ -16,7 +18,7 @@ _BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11
                       ("23", "Taxes and licenses"), ("24a", "Travel"), ("24b", "Deductible meals"), ("25", "Utilities"),
                       ("26", "Wages paid"))
 NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
-              "other income, adjustment or credit; tips, overtime or car loan deduction; "
+              "other income, adjustment or credit; tips, overtime or car loan deduction that is not entered here; "
               "marketplace insurance; household employee; tax-exempt interest; dependent care or employer HSA; "
               "deceased filer; identity protection PIN; nonresident or dual-status alien; main home outside the U.S.")
 
@@ -103,6 +105,21 @@ SECTIONS = (
            ("child_care.facts_true", "All of these are true: the care let us work; it was before age 13 or for a disabled dependent; no "
             "provider was my spouse, the child's parent, my dependent or my child under 19; no care benefits from an employer; no "
             "2025 costs paid in 2026; no provider was my household employee", "bool")])]
+    + [(f"{title} (2026 only)",
+        [(f"{name}.employers.{n}.{key}", f"Employer {n + 1}: {label}", "text") for n in range(EMPLOYERS)
+         for key, label in (("name", "name"), ("ein", "employer ID number (W-2 box b)"), ("amount", f"W-2 box 12 amount with code {code}"))]
+        + [(f"{name}.facts_true", "All of these are true: " + facts, "bool")]) for title, name, code, facts in (
+            ("Tips deduction", "tips", "TP", "each person who got tips has a social security number valid for work; the job is on the IRS "
+             "list of tipped occupations; customers gave the tips freely, in cash or by card; no tips went unreported to the employer"),
+            ("Overtime deduction", "overtime", "TT", "each person who got overtime pay has a social security number valid for work; the "
+             "amounts are only the extra half that federal overtime law requires"))]
+    + [("Car loan interest deduction (2026 only)",
+        [field for n in range(2) for field in (
+            (f"car_loans.vehicles.{n}.vin", f"Vehicle {n + 1}: 17-character identification number (VIN)", "text"),
+            (f"car_loans.vehicles.{n}.interest", f"Vehicle {n + 1}: loan interest paid in the year", "text"))]
+        + [("car_loans.facts_true", "All of these are true: the loan started after 2024 and is a first lien on the vehicle; I bought it new "
+            "for personal use, not leased; final assembly was in the United States; it is a car, van, SUV, pickup or motorcycle under "
+            "14,000 pounds; the lender is not related to me; the interest is not deducted anywhere else", "bool")])]
     + [("Retirement savings credit (2026 only)",
         [(f"savers_credit.{who}.{name}", f"{whose} {label}", "text") for who, whose in (("taxpayer", "You:"), ("spouse", "Spouse:"))
          for name, label in (("ira", "IRA and ABLE contributions for 2026, 0 if none"), ("deferrals", "401(k) and similar deferrals, 0 if none"))]
@@ -258,6 +275,14 @@ def build(values):
         earned = {who: care.get(f"earned_income.{who}", "0") for who in ("taxpayer", "spouse")}
         q["child_care"] = {**rows, **({"earned_income": earned} if "spouse" in q else {}),
                            "facts": dict.fromkeys(CARE_FACTS, care.get("facts_true") == "1")}
+    for name, rows_name, limit, facts in (("tips", "employers", EMPLOYERS, TIP_FACTS), ("overtime", "employers", EMPLOYERS, OVERTIME_FACTS),
+                                          ("car_loans", "vehicles", 2, CAR_FACTS)):
+        found = part(f"{name}.")
+        if found:
+            rows = [{key: found.get(f"{rows_name}.{n}.{key}", "") for key in (("vin", "interest") if name == "car_loans" else ("name", "ein", "amount"))}
+                    for n in range(limit)]
+            q[name] = {rows_name: [row for row in rows if any(row.values())],
+                       "facts": dict.fromkeys(facts, found.get("facts_true") == "1")}
     saved = part("savers_credit.")
     if saved:
         q["savers_credit"] = {
@@ -301,6 +326,7 @@ def build(values):
     if on("none_apply"):
         listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
                   "itemizes": on("itemize"),
+                  "tips_overtime_or_car_loan_deduction": any(name in q for name in ENTRIES),
                   "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
                                          for f in ("born_before_1961", "born_before_1962", "blind"))}
         q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}

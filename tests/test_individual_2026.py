@@ -570,3 +570,116 @@ def test_the_fill_in_form_takes_the_savers_credit():
              s + "taxpayer.deferrals": "1500", s + "distributions": "0"}
     assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
     assert individual_entry.build(typed)["savers_credit"] == saving()["savers_credit"]
+
+
+TIPS_2026 = {"ssn_valid_for_work": True, "listed_occupation_and_voluntary_cash_or_charged_tips": True, "amounts_are_in_w2_box_12_code_tp": True,
+             "no_form_4137": True}
+OVERTIME_2026 = {"ssn_valid_for_work": True, "only_the_premium_the_fair_labor_standards_act_requires": True,
+                 "amounts_are_in_w2_box_12_code_tt": True}
+VIN = "1HGCM82633A004352"
+
+
+def extra_deductions(wages="60000", tips="5000", overtime="3000", interest="2000"):
+    """Single with tips from two jobs, overtime and a car loan."""
+    from taxora.individual_filing_1a import CAR_FACTS
+    q = wage(wages)
+    if tips:
+        q["tips"] = {"employers": [{"name": "Blue Door Cafe", "ein": "12-3456789", "amount": str(int(tips) - 1000)},
+                                   {"name": "Harbor Grill", "ein": "98-7654321", "amount": "1000"}], "facts": dict(TIPS_2026)}
+    if overtime:
+        q["overtime"] = {"employers": [{"name": "Blue Door Cafe", "ein": "12-3456789", "amount": overtime}], "facts": dict(OVERTIME_2026)}
+    if interest:
+        q["car_loans"] = {"vehicles": [{"vin": VIN, "interest": interest}], "facts": dict.fromkeys(CAR_FACTS, True)}
+    q["confirm"]["tips_overtime_or_car_loan_deduction"] = True
+    return q
+
+
+def test_the_2026_tips_overtime_and_car_loan_deductions():
+    """60,000 - 16,100 - 10,000 = 33,900, the taxable income of a 50,000 wage."""
+    assert amounts(extra_deductions(), "11a", "12e", "13b", "15", "16") == [60000, 16100, 10000, 33900, 3823]
+
+
+@pytest.mark.parametrize("given, deduction", [
+    # 10,500 over 150,000: ten whole thousands take 1,000 from each.
+    (dict(wages="160500", interest=None), 6000),
+    # 4,300 over 100,000: five thousands, rounded up, take 1,000.
+    (dict(wages="104300", tips=None, overtime=None), 1000),
+    # The caps: 25,000 of tips, 12,500 of overtime, 10,000 of interest.
+    (dict(wages="90000", tips="26000", overtime="13000", interest="11000"), 47500),
+])
+def test_the_2026_limits_on_the_extra_deductions(given, deduction):
+    assert amounts(extra_deductions(**given), "13b") == [deduction]
+
+
+def test_the_2026_extra_deductions_add_to_the_senior_deduction():
+    q = extra_deductions()
+    q["taxpayer"]["born_before_1962"] = True
+    q["confirm"]["age_65_or_blind"] = True
+    assert amounts(q, "13b") == [16000]
+
+
+def test_the_2026_schedule_1a_pages():
+    from taxora import individual_additional_2026 as more
+    _lines, _credits, done, _extra = f._compute(extra_deductions(wages="104300"))
+    page = more.print_values(done)
+    assert [Decimal(page[1, k]) for k in ("1", "3", "4a.iii", "4a.iv", "4a.v", "4b.v", "5", "8", "9", "10", "11", "12", "15")] \
+        == [104300, 104300, 4000, 0, 4000, 1000, 5000, 5000, 5000, 104300, 150000, 0, 5000]
+    assert (page[1, "4a.name"], page[1, "4b.ein"]) == ("Blue Door Cafe", "98-7654321")
+    assert not {(1, "7"), (1, "13"), (1, "14"), (2, "19"), (2, "25")} & set(page)
+    assert [Decimal(page[2, k]) for k in ("16a.iii", "17", "20", "21", "24", "27")] == [3000, 3000, 3000, 3000, 0, 3000]
+    assert page[3, "28a.vin"] == VIN and page[3, "28a.1.yes"] == page[3, "28a.2.yes"] == "X"
+    # 4,300 over 100,000: five times 200 comes off the 2,000 paid.
+    assert [Decimal(page[3, k]) for k in ("28a.iii", "29", "30", "33", "34", "35", "36", "44")] == [2000, 2000, 2000, 4300, 5, 1000, 1000, 9000]
+    assert not any(key in page for key in ((3, "37"), (3, "43"), (3, "28b.vin")))
+
+
+@pytest.mark.parametrize("change, why", [
+    (lambda q: q["tips"]["facts"].update(no_form_4137=False), "no_form_4137"),
+    (lambda q: q["tips"]["employers"][1].update(name="blue door  cafe"), "twice"),
+    (lambda q: q["tips"]["employers"][0].update(ein="123"), "ein"),
+    (lambda q: q["tips"]["employers"][0].update(amount="0"), "more than zero"),
+    (lambda q: q["tips"].update(employers=[]), "one to five"),
+    (lambda q: q["overtime"]["employers"][0].update(amount="70000"), "more than the wages"),
+    (lambda q: q["car_loans"]["vehicles"][0].update(vin="1HGCM82633A004353"), "vin"),
+    (lambda q: q["confirm"].update(tips_overtime_or_car_loan_deduction=False), "tips_overtime"),
+])
+def test_2026_extra_deductions_it_cannot_take_are_refused(change, why):
+    q = extra_deductions()
+    change(q)
+    with pytest.raises(ValueError, match=why):
+        f.compute(q)
+
+
+def test_a_2026_deduction_that_comes_to_nothing_is_refused():
+    with pytest.raises(ValueError, match="No deduction is due for car_loans"):
+        f.compute(extra_deductions(wages="140000", tips=None, overtime=None))
+
+
+def test_a_separate_2026_return_takes_the_car_loan_but_not_tips():
+    from taxora import individual_additional_2026 as more
+    q = extra_deductions(tips=None, overtime=None)
+    q["filing_status"] = "mfs"
+    assert Decimal(more.figure(q, Decimal(60000), Decimal(60000), {})["44"]) == 2000
+    with pytest.raises(ValueError, match="joint return"):
+        more.figure({**extra_deductions(), "filing_status": "mfs"}, Decimal(60000), Decimal(60000), {})
+
+
+def test_the_2026_extra_deductions_reach_the_copy(tmp_path):
+    from io import BytesIO
+    from pypdf import PdfReader
+    q = extra_deductions()
+    text = "\n".join(p.extract_text() for p in PdfReader(BytesIO(f.build_pdf(q, templates(), approval=approve(q)))).pages)
+    assert "Harbor Grill" in text and "98-7654321" in text
+
+
+def test_the_entry_form_takes_the_2026_extra_deductions():
+    from taxora import individual_entry
+    typed = {"tax_year": "2026", "filing_status": "single", "none_apply": "1", "tips.facts_true": "1", "overtime.facts_true": "1", "car_loans.facts_true": "1",
+             "tips.employers.0.name": "Blue Door Cafe", "tips.employers.0.ein": "12-3456789", "tips.employers.0.amount": "4000",
+             "tips.employers.1.name": "Harbor Grill", "tips.employers.1.ein": "98-7654321", "tips.employers.1.amount": "1000",
+             "overtime.employers.0.name": "Blue Door Cafe", "overtime.employers.0.ein": "12-3456789", "overtime.employers.0.amount": "3000",
+             "car_loans.vehicles.0.vin": VIN, "car_loans.vehicles.0.interest": "2000"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got, want = individual_entry.build(typed), extra_deductions()
+    assert [got[k] for k in ("tips", "overtime", "car_loans")] == [want[k] for k in ("tips", "overtime", "car_loans")]
+    assert got["confirm"]["tips_overtime_or_car_loan_deduction"] is True

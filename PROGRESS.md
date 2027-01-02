@@ -1,5 +1,12 @@
 # Taxora progress
 
+## 2027-01-02: tips, overtime and car loan interest on a mailed 2026 Form 1040
+
+- **`individual_additional_2026`** checks the entries and fills Schedule 1-A Parts II to VI. Hand check: 60,000 of wages less 16,100
+  and 10,000 leaves 33,900, and the tax is 3,823, the same as on 50,000 of wages alone.
+- **Checked:** all three pages of the 2026 Schedule 1-A were filled with line labels and looked at, then a sample return and the
+  phone screen. The 2026 instructions are not posted, so the facts asked follow the 2025 rules.
+
 ## 2027-01-02: the retirement savings credit on a mailed 2026 Form 1040
 
 - **`individual_filing_savings.saver`** now figures Form 8880 for 2026 too, after the child care and education credits. Hand check: 2,500 put in stops at 2,000, and 10% at 38,000 of single income is 200.

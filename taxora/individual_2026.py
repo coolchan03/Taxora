@@ -6,12 +6,13 @@ tax comes from the Publication 1040 (2026) tax table.
 """
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
+from . import individual_additional_2026
 from . import form1040_print_2026 as review
 from . import individual_care_2026
 from . import individual_filing_savings as savings
@@ -39,22 +40,6 @@ RENAMED = {"1040sb": {"w1": "w_name", "w2": "w_ssn", "cb1": "7a.yes", "cb2": "7a
            "8863": {(1, "w1"): "w_name"}}
 ROWS = 4                                                   # dependents that fit on Form 1040
 DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
-
-
-def senior_deduction(status, agi, eligible):
-    """Schedule 1-A (2026) Part V; ``eligible`` is {"taxpayer": bool, "spouse": bool}. Lines 1, 3 and 37-44."""
-    start = Decimal("150000" if status == "mfj" else "75000")
-    over = max(Decimal(0), agi - start)
-    reduction = (over * Decimal("0.06")).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    each = max(Decimal(0), Decimal(6000) - reduction)
-    out = {"1": agi, "3": agi, "37": agi, "38": start}
-    if over:
-        out["39"], out["40"] = over, reduction
-    out["41"] = each
-    out["42a"] = each if eligible.get("taxpayer") else Decimal(0)
-    out["42b"] = each if eligible.get("spouse") else Decimal(0)
-    out["43"] = out["44"] = out["42a"] + out["42b"]
-    return {k: f"{v:.2f}" for k, v in out.items()}
 
 
 def header(q, dependents):
@@ -169,9 +154,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     if review._nonzero(data, "8") or review._nonzero(data, "10"):
         page = review._page_values("1040s1", review._schedule1(result, data))
         parts.append(("1040s1", {**page, **named}))
-    if senior and Decimal(senior["43"]):
-        page = {(1 if k in ("1", "3") else 3, k): v for k, v in senior.items() if Decimal(v) or k == "3"}
-        parts.append(("1040s1a", {**page, **owner}))
+    if senior and Decimal(senior["44"]):
+        parts.append(("1040s1a", {**individual_additional_2026.print_values(senior), **owner}))
     if review._nonzero(data, "23"):
         page = review._page_values("1040s2", review._schedule2(result, data))
         parts.append(("1040s2", {**page, **named}))
