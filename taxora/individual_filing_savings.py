@@ -9,7 +9,7 @@ out after age 65, disability or death. Refused rather than guessed: two HSAs on 
 from decimal import Decimal
 
 from .form8880_savers_credit import savers_credit
-from .form8889 import form8889
+from .form8889 import FAMILY, form8889
 from .individual_schedules import _no, _whole_amount, header
 
 SAVER_FACTS = ("no_contributor_was_a_student_or_born_after_january_1_2008", "rollovers_and_employer_contributions_left_out",
@@ -20,6 +20,9 @@ HSA_FACTS = ("high_deductible_health_plan", "no_other_disqualifying_coverage_or_
 HSA_AMOUNTS = ("contributions", "employer", "distributions", "medical_expenses")
 HSA = {"owner", "same_coverage_all_year", "age_55_by_end_of_2025", "facts", *HSA_AMOUNTS}
 FREE = "free_of_the_20_percent_tax"  # needed when some of the money was not spent on medical costs
+ONE_HSA = "only_one_filer_has_an_hsa"
+SHARE = "family_limit_share"                   # the second owner's part of the family limit, Form 8889 line 6
+FAMILY_LIMIT = Decimal(FAMILY) / 100
 IRA_LIMIT = Decimal("8000")  # with the extra $1,000 at 50
 
 
@@ -53,67 +56,108 @@ def _months(given):
     return [kind for kind, count in left.items() for _ in range(count)] + [december]
 
 
-def hsa(q):
-    """The `form8889` result, or None without the entry."""
+def hsas(q):
+    """[(owner, `form8889` result)], one for each spouse with an HSA; empty without the entry.
+
+    Form 8889 (2025) line 6 and its instructions: when either spouse has family coverage both are treated as having it,
+    and they split the family limit as they agree.
+    """
+    if "second_hsa" in q and ("hsa" not in q or "spouse" not in q):
+        raise _no("second_hsa needs a first HSA." if "hsa" not in q else "second_hsa is only for a joint return.",
+                  "Enter the first account under hsa." if "hsa" not in q else "Remove the second_hsa entry.")
     if "hsa" not in q:
-        return None
-    given = q["hsa"]
+        return []
+    given, second = q["hsa"], q.get("second_hsa")
     if type(given) is dict and type(given.get("same_coverage_all_year")) is not bool:
         raise _no("hsa same_coverage_all_year must be true or false.")
     wanted = HSA | {"coverage" if type(given) is not dict or given["same_coverage_all_year"] else "part_year"}
     if type(given) is not dict or set(given) - {FREE} != wanted:
         raise _no("hsa needs exactly: " + ", ".join(sorted(wanted)) + ".")
-    _facts(given["facts"], HSA_FACTS, "hsa")
-    if given["owner"] not in ("taxpayer", "spouse") or given["owner"] not in q:
+    facts = given["facts"]
+    if second is not None and type(facts) is dict:
+        if facts.get(ONE_HSA) is not False:
+            raise _no(f"There is a second_hsa, so the hsa fact {ONE_HSA} must be false.")
+        facts = {**facts, ONE_HSA: True}
+    _facts(facts, HSA_FACTS, "hsa")
+    owner = given["owner"]
+    if owner not in ("taxpayer", "spouse") or owner not in q:
         raise _no("hsa owner must be taxpayer, or spouse on a joint return.")
+    if second is None:
+        return [(owner, _account(q, "hsa", given, owner, _months(given)))]
+    if not given["same_coverage_all_year"]:
+        raise _no("Two HSAs need the same coverage in every month of 2025.", "Prepare both Forms 8889 by hand.")
+    months = _months(given)
+    family = months[0] == "family"
+    keys = (HSA - {"owner", "same_coverage_all_year", "facts"}) | {"coverage"} | ({SHARE} if family else set())
+    if type(second) is not dict or second.get("coverage") not in ("self", "family"):
+        raise _no("second_hsa coverage must be self or family.")
+    if second["coverage"] != given["coverage"]:
+        raise _no("When one spouse has family coverage, both are treated as having it.", "Then choose family for both.")
+    if set(second) - {FREE} != keys:
+        raise _no("second_hsa needs exactly: " + ", ".join(sorted(keys)) + f". {SHARE} is only for family coverage.")
+    shares = (None, None)
+    if family:
+        share = _whole_amount(second[SHARE], f"second_hsa {SHARE}")
+        if share > FAMILY_LIMIT:
+            raise _no(f"second_hsa {SHARE} can't be more than the family limit of ${FAMILY_LIMIT:,.0f}.")
+        shares = (FAMILY_LIMIT - share, share)
+    other = "spouse" if owner == "taxpayer" else "taxpayer"
+    return [(owner, _account(q, "hsa", given, owner, months, shares[0])),
+            (other, _account(q, "second_hsa", second, other, months, shares[1]))]
+
+
+def _account(q, entry, given, owner, months, share=None):
     older = given["age_55_by_end_of_2025"]
     if type(older) is not bool:
-        raise _no("hsa age_55_by_end_of_2025 must be true or false.")
-    if not older and q.get("age_blind", {}).get(given["owner"], {}).get("born_before_1961_01_02"):
-        raise _no("hsa age_55_by_end_of_2025 disagrees with the age 65 answer.")
-    amount = {name: _whole_amount(given[name], f"hsa {name}") for name in HSA_AMOUNTS}
+        raise _no(f"{entry} age_55_by_end_of_2025 must be true or false.")
+    if not older and q.get("age_blind", {}).get(owner, {}).get("born_before_1961_01_02"):
+        raise _no(f"{entry} age_55_by_end_of_2025 disagrees with the age 65 answer.")
+    amount = {name: _whole_amount(given[name], f"{entry} {name}") for name in HSA_AMOUNTS}
     if not any(amount[name] for name in HSA_AMOUNTS[:3]):
-        raise _no("hsa has nothing to report.", "Remove the hsa entry.")
+        raise _no(f"{entry} has nothing to report.", f"Remove the {entry} entry.")
     taxable = max(amount["distributions"] - amount["medical_expenses"], Decimal(0))
     if taxable and FREE not in given:
-        raise _no(f"${taxable:,.2f} of HSA money was not spent on medical costs. Give hsa {FREE}.",
+        raise _no(f"${taxable:,.2f} of HSA money was not spent on medical costs. Give {entry} {FREE}.",
                   "Enter the part taken out after age 65, disability or death, or 0 for none.")
-    free = _whole_amount(given.get(FREE, "0"), f"hsa {FREE}")
+    free = _whole_amount(given.get(FREE, "0"), f"{entry} {FREE}")
     if free > taxable:
-        raise _no(f"hsa {FREE} can't be more than the taxable ${taxable:,.2f}.")
-    text, months = {name: f"{value:.2f}" for name, value in amount.items()}, _months(given)
+        raise _no(f"{entry} {FREE} can't be more than the taxable ${taxable:,.2f}.")
+    text = {name: f"{value:.2f}" for name, value in amount.items()}
     if older and "spouse" in q and {"self", "family"} <= set(months):
         raise _no("The instructions don't settle the $1,000 age 55 amount for a joint return with both self-only and family months.",
                   "Prepare Form 8889 by hand.")
+    split = {} if share is None else {"spouse_separate_hsa_family": True, "line6_share": f"{share:.2f}"}
     done = form8889(months=months, age_55_or_older=older, married="spouse" in q, line2=text["contributions"],
                     line9_employer=text["employer"], line14a=text["distributions"], line15=text["medical_expenses"],
-                    excepted_distributions=f"{free:.2f}")
+                    excepted_distributions=f"{free:.2f}", **split)
     if Decimal(done["excess_contributions"]) or Decimal(done["excess_employer_contributions"]):
-        raise _no(f"The HSA contributions are over the 2025 limit of ${Decimal(done['lines']['8']):,.2f}.",
+        raise _no(f"The {owner}'s HSA contributions are over the 2025 limit of ${Decimal(done['lines']['8']):,.2f}.",
                   "Take out the excess before the due date, or prepare Form 5329 by hand.")
     return done
 
 
+def _total(q, line):
+    return sum((Decimal(done["lines"][line]) for _, done in hsas(q)), Decimal(0))
+
+
 def hsa_deduction(q):
-    done = hsa(q)
-    return Decimal(done["lines"]["13"]) if done else Decimal(0)
+    return _total(q, "13")
 
 
 def hsa_income(q):
     """Schedule 1 line 8f."""
-    done = hsa(q)
-    return Decimal(done["lines"]["16"]) if done else Decimal(0)
+    return _total(q, "16")
 
 
 def hsa_tax(q):
     """{Schedule 2 line: amount} for line 17c, {} when nothing is due."""
-    done = hsa(q)
-    return {"17c": done["lines"]["17b"]} if done and Decimal(done["lines"]["17b"]) else {}
+    due = _total(q, "17b")
+    return {"17c": f"{due:.2f}"} if due else {}
 
 
-def hsa_values(q, done):
-    """Form 8889 print values. Part II is left blank without distributions."""
-    lines, owner = done["lines"], q["hsa"]["owner"]
+def hsa_values(q, owner, done):
+    """Form 8889 print values for one owner. Part II is left blank without distributions."""
+    lines = done["lines"]
     digits = q[owner]["ssn"].replace("-", "")
     shown = [str(n) for n in range(2, 14)]
     if Decimal(lines["14a"]):

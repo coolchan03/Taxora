@@ -6,7 +6,7 @@ ten dependents with Schedule 8812, the earned income credit with Schedule EIC,
 one sole proprietorship (Schedules C, SE, 1 and 2 and Forms 4562, 8829 and 8995 or 8995-A),
 stock and fund sales (Schedule D and Form 8949), up to three rental properties (Schedule E and Form 8582),
 the child care and education credits (Forms 2441 and 8863 and Schedule 3),
-the saver's credit (Form 8880), one health savings account (Form 8889),
+the saver's credit (Form 8880), a health savings account for each spouse (Form 8889),
 income up to $500,000 (Forms 8959 and 8960), early IRA and pension withdrawals (Form 5329),
 Marketplace health insurance (Form 8962), home energy credits (Form 5695), foreign tax of up to $300 ($600 joint) without Form 1116,
 IRA basis and Roth conversions (Form 8606), household employees (Schedule H),
@@ -65,7 +65,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -371,9 +371,9 @@ def _figured(q):
         basis_forms = passthrough.form_7203(q, k1)
         if basis_forms:
             attached["7203"] = basis_forms
-    account = savings.hsa(q)
-    if account:
-        attached["8889"] = savings.hsa_values(q, account)
+    accounts = [savings.hsa_values(q, owner, done) for owner, done in savings.hsas(q)]
+    if accounts:
+        attached["8889"] = accounts if len(accounts) > 1 else accounts[0]
     if home:
         attached["5695"] = energy.print_values(q, home, better, green)
     printed_credits = {line: schedule3[line] for line in ("1", "5a", "5b") if line in schedule3}

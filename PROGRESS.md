@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: an HSA for each spouse on a mailed 2025 Form 1040
+
+- **`second_hsa`** prints the other spouse's Form 8889. Hand check: with 3,000 of the 8,550 family limit, a spouse of 55 may put in 4,000 and the other 5,550. The line 6 rule was read in a stored copy of the 2025 instructions. Coverage that changed during the year is refused.
+- **Checked:** both filled forms and the phone screen were looked at.
+
 ## 2027-01-02: dependent care benefits on a mailed 2025 Form 1040
 
 - **`child_care.benefits`** fills Form 2441 Part III from W-2 box 10. Hand check: 2,000 of benefits on 4,000 of costs for one child leaves 1,000 x 20% = 200 of credit. 5,500 less 500 forfeited leaves no credit, and the form stops at line 29. Taxable benefits are refused.

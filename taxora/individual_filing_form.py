@@ -166,7 +166,6 @@ _HSA_FACTS = (
     ("high_deductible_health_plan", "The coverage was a high-deductible health plan that allows an HSA"),
     ("no_other_disqualifying_coverage_or_medicare", "No Medicare or other health coverage that rules out an HSA"),
     ("contributions_made_by_april_15_2026", "All contributions were made by April 15, 2026"),
-    ("only_one_filer_has_an_hsa", "Only one filer has an HSA"),
     ("no_archer_msa_or_ira_funding_distribution", "No Archer MSA, and no transfer from an IRA to the HSA"),
     ("no_rollover_or_excess_withdrawn", "No rollover between HSAs, and no extra contribution taken back out"),
     ("no_testing_period_failed_in_2025", "No HSA amount from an earlier year became taxable because coverage ended"))
@@ -813,6 +812,20 @@ def screens():
                    "Needed only when more was taken out than the medical costs. Enter 0 for none. Any other part owes 20% more tax."),
             *(_fact("hsa.facts." + name, label) for name, label in _HSA_FACTS)],
             gate=_ask("gate.hsa", "Was there a health savings account (HSA)?")),
+        _screen("The other spouse's HSA (Form 8889)", [
+            _f("second_hsa.coverage", "The other spouse's health plan coverage", "choice", choices=(("self", "Self-only"), ("family", "Family")),
+               help="If either spouse had family coverage, choose Family for both. The coverage must be the same all year."),
+            _f("second_hsa.family_limit_share", "The other spouse's share of the $8,550 family limit", "money",
+               when=(("second_hsa.coverage", "family"),), help="Half is 4,275. The spouses may agree on any other split."),
+            _ask("second_hsa.age_55_by_end_of_2025", "Was the other spouse 55 or older at the end of 2025?"),
+            _money("second_hsa.contributions", "Contributions the filers made for 2025", "Not through an employer.", optional=False),
+            _money("second_hsa.employer", "Contributions through an employer", "Box 12 of the W-2, code W.", optional=False),
+            _money("second_hsa.distributions", "Money taken out of the HSA in 2025", "Box 1 of Form 1099-SA.", optional=False),
+            _money("second_hsa.medical_expenses", "Medical costs paid with that money", "Not also deducted on Schedule A.", optional=False),
+            _money("second_hsa.free_of_the_20_percent_tax", "Of the rest, the part taken out after age 65, disability or death",
+                   "Needed only when more was taken out than the medical costs. Enter 0 for none. Any other part owes 20% more tax.")],
+            gate=_ask("gate.second_hsa", "Does each spouse have their own HSA?"), when=JOINT,
+            note="The statements checked for the first HSA must be true for this one too."),
         _screen("Marketplace health insurance (Form 8962)", [
             _f("marketplace.region", "Home state", "choice", choices=(("48", "DC or a state other than Alaska and Hawaii"), ("AK", "Alaska"), ("HI", "Hawaii"))),
             _ask("marketplace.same_every_month", "Were all 12 months covered, with the same amounts in columns A and B every month?",
@@ -928,7 +941,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
          "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
-         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
+         "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",)}
 
 
@@ -1051,6 +1064,8 @@ def _join(q, answers):
     if "retirement" in q:
         q["retirement"].setdefault("facts", {})["no_early_distribution_tax"] = "early_withdrawals" not in q
         q["retirement"]["facts"]["no_rollover_qcd_or_pso"] = not SPECIAL & set(q)
+    if "hsa" in q:
+        q["hsa"]["facts"]["only_one_filer_has_an_hsa"] = "second_hsa" not in q
     if "child_care" in q:
         q["child_care"]["facts"]["no_dependent_care_benefits_from_an_employer"] = not q["child_care"].pop("has_benefits")
     if "depreciation" in q:
@@ -1127,7 +1142,7 @@ def from_return(q):
                     rows[path][-1][MONTHS] = _typed(months[n])
         elif path == "earned_income_credit.months_lived_with_you":
             continue
-        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "retirement.facts.no_rollover_qcd_or_pso", "business.address", "second_business.address", "business.facts.no_inventory_or_cost_of_goods", "second_business.facts.no_inventory_or_cost_of_goods", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "child_care.facts.no_dependent_care_benefits_from_an_employer", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
+        elif path in ("confirm.tips_overtime_or_car_loan_deduction", "retirement.facts.no_rollover_qcd_or_pso", "business.address", "second_business.address", "business.facts.no_inventory_or_cost_of_goods", "second_business.facts.no_inventory_or_cost_of_goods", *(f"second_business.facts.{name}" for name in NOT_IN_A_SECOND), "retirement.facts.no_early_distribution_tax", "child_care.facts.no_dependent_care_benefits_from_an_employer", "hsa.facts.only_one_filer_has_an_hsa", "business.facts.no_home_office", "business.facts.no_depreciation_or_form_4562",
                       "business.facts.no_health_insurance_or_retirement_plan_deduction"):
             continue
         elif renamed.get(path, path) in known:

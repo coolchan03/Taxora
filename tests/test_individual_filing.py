@@ -2118,6 +2118,15 @@ def health_saver(q=None, **change):
     return q
 
 
+def two_savers(first="family", second="family", share="4275", **change):
+    """Each spouse has an HSA. Family coverage: 8,550 between them, and 1,000 more for the one who is 55."""
+    q = health_saver(joint(), coverage=first, age_55_by_end_of_2025=False, contributions="3000", distributions="0", medical_expenses="0")
+    q["hsa"]["facts"]["only_one_filer_has_an_hsa"] = False
+    q["second_hsa"] = {"coverage": second, "age_55_by_end_of_2025": True, "contributions": "5000", "employer": "0",
+                       "distributions": "300", "medical_expenses": "300", **({"family_limit_share": share} if share else {}), **change}
+    return q
+
+
 def saving_student_family():
     q = retirement_saver(student_family(pupil("taxpayer"), q=minded(earned=("40000", "30000"))), wages="70000")
     return q
@@ -2185,6 +2194,44 @@ def test_a_married_owner_of_55_has_the_extra_1000_on_line_7():
     sheet = f.figure(q)["8889"]
     assert _amounts(sheet, (1, "3"), (1, "7"), (1, "8"), (1, "13")) == [8550, 1000, 9550, 8550]
     assert sheet[1, "w2"] == "000-00-0002" and sheet[1, "cb2"] == "X" and (1, "14a") not in sheet
+
+
+def test_two_spouses_with_hsas_share_the_family_limit():
+    """The first may put in 8,550 - 3,000 = 5,550; the second 3,000 + 1,000 = 4,000. 3,000 + 4,000 is deducted."""
+    sheets = f.figure(two_savers(share="3000", contributions="4000"))
+    one, two = sheets["8889"]
+    assert _amounts(one, *((1, n) for n in ("3", "5", "6", "7", "8", "9", "13"))) == [8550, 8550, 5550, 0, 5550, 1000, 3000]
+    assert _amounts(two, *((1, n) for n in ("3", "5", "6", "7", "8", "13", "14a"))) == [8550, 8550, 3000, 1000, 4000, 4000, 300]
+    assert [one[1, "w2"], two[1, "w2"]] == ["000-00-0001", "000-00-0002"] and one[1, "cb2"] == two[1, "cb2"] == "X"
+    assert _amounts(sheets["1040s1"], (2, "13")) == [7000]
+
+
+def test_two_spouses_with_self_only_plans_have_their_own_limits():
+    one, two = f.figure(two_savers("self", "self", None, contributions="5300"))["8889"]
+    assert _amounts(one, (1, "6"), (1, "8")) == [4300, 4300] and _amounts(two, (1, "6"), (1, "7"), (1, "8")) == [5300, 0, 5300]
+
+
+def test_both_spouses_hsa_money_spent_on_other_things_is_added_up():
+    q = two_savers(distributions="1000", medical_expenses="300", free_of_the_20_percent_tax="0")
+    q["hsa"].update(distributions="500", medical_expenses="0", free_of_the_20_percent_tax="0")
+    sheets = f.figure(q)
+    assert _amounts(sheets["1040s1"], (1, "8f")) == [1200] and _amounts(sheets["1040s2"], (2, "17c")) == [240]
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: two_savers(second="self"), "choose family for both"),
+    (lambda: two_savers(share=None), "family_limit_share"),
+    (lambda: two_savers(share="8551"), "8,550"),
+    (lambda: two_savers("self", "self", "100", contributions="100"), "family_limit_share"),
+    (lambda: two_savers(contributions="5276"), "over the 2025 limit"),
+    (lambda: {k: v for k, v in two_savers().items() if k != "hsa"}, "first HSA"),
+    (lambda: {**health_saver(), "second_hsa": two_savers()["second_hsa"]}, "joint return"),
+    (lambda: {**two_savers(), "hsa": health_saver()["hsa"]}, "only_one_filer_has_an_hsa"),
+    (lambda: {**two_savers(), "hsa": {**part_year_saver(q=joint())["hsa"], "facts": two_savers()["hsa"]["facts"]}}, "same coverage"),
+])
+def test_two_hsas_that_cannot_be_figured_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
 
 
 MARKET_FACTS = {name: True for name in (
