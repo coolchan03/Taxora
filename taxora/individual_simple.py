@@ -29,6 +29,7 @@ from . import individual_additional_2026
 from . import individual_education
 from . import individual_filing_savings
 from . import individual_high_income
+from . import individual_other_income
 from . import individual_simple_business as individual_business
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -79,11 +80,13 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
+DETAILS_2026 = ("other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
          "business", "adjustments",
-         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care", "savers_credit", "hsa", "second_hsa", "high_income", *individual_additional_2026.ENTRIES}
+         "tax_year", "citizen_or_work_authorized", "decline_earned_income_credit", "mfs", "education", "lived_apart_last_six_months", "child_care", "savers_credit", "hsa", "second_hsa", "high_income", *DETAILS_2026, *individual_additional_2026.ENTRIES}
+ONLY_2026 = {"child_care", "savers_credit", "hsa", "second_hsa", "high_income", *DETAILS_2026, *individual_additional_2026.ENTRIES}
 OPTIONAL = PARTS - {"filing_status", "taxpayer", "address", "digital_assets", "confirm", "income", "payments"}
 # Added to the standard deduction for each box checked on line 12d (Standard Deduction Chart).
 AGE_OR_BLIND = {"single": 2000, "hoh": 2000, "mfj": 1600, "mfs": 1600}
@@ -163,8 +166,8 @@ def _checked(q):
         raise _no("filing_status must be single, mfj, mfs or hoh.")
     if year == 2026:
         _only_2026(q)
-    elif {"child_care", "savers_credit", "hsa", "second_hsa", "high_income", *individual_additional_2026.ENTRIES} & set(q):
-        raise _no("This kind of return file takes child_care, savers_credit, hsa, high_income, tips, overtime and car_loans only for 2026.", "Use the full 2025 screen, which figures them.")
+    elif ONLY_2026 & set(q):
+        raise _no("This kind of return file takes this only for 2026: " + ", ".join(sorted(ONLY_2026 & set(q))) + ".", "Use the full 2025 screen, which takes it.")
     if (status == "mfj") != ("spouse" in q):
         raise _no("Give spouse exactly when the return is joint.")
     _separate(q)
@@ -184,7 +187,8 @@ def _checked(q):
     flagged = _flags(q)
     listed = {"has_dependents": bool(dependents), "age_65_or_blind": any(flagged.values()),
               "claims_earned_income_credit": "earned_income_credit" in q, "itemizes": "itemized" in q,
-              "tips_overtime_or_car_loan_deduction": any(name in q for name in individual_additional_2026.ENTRIES)}
+              "tips_overtime_or_car_loan_deduction": any(name in q for name in individual_additional_2026.ENTRIES),
+              "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q}
     unanswered = [name for name in CONFIRM_NOT if type(confirm) is not dict
                   or confirm.get(name) is not listed.get(name, False)]
     if unanswered or set(confirm) - set(CONFIRM_NOT):
@@ -240,9 +244,16 @@ def _checked(q):
     income["business"] = Decimal(c["line31"]) - half if c else Decimal(0)
     income["schedule_c"], income["schedule_se"] = c, se
     given = q.get("adjustments", {})
-    if type(given) is not dict or set(given) - set(ADJUSTMENTS):
-        raise _no("adjustments takes only: " + ", ".join(ADJUSTMENTS) + ".")
-    adjust = {name: _money(given.get(name, "0"), name) for name in ADJUSTMENTS}
+    names = ADJUSTMENTS + (("early_withdrawal_penalty",) if _year(q) == 2026 else ())
+    if type(given) is not dict or set(given) - set(names):
+        raise _no("adjustments takes only: " + ", ".join(names) + ".")
+    adjust = {name: _money(given.get(name, "0"), name) for name in (*ADJUSTMENTS, "early_withdrawal_penalty")}
+    income["penalty"] = -adjust["early_withdrawal_penalty"]
+    income["other_lines"] = individual_other_income.figure(q)
+    if "7" in income["other_lines"]:
+        raise _no("other_income does not take unemployment here.", "Enter unemployment under income.")
+    income["other"] = sum(income["other_lines"].values(), Decimal(0))
+    income["tax_exempt"] = individual_other_income.tax_exempt(q)
     if adjust["spouse_educator_expenses"] and q["filing_status"] != "mfj":
         raise _no("spouse_educator_expenses needs a joint return.")
     limit = YEARS[_year(q)]["educator"]
@@ -361,7 +372,7 @@ def _only_2026(q):
         raise _no("The 2026 Form 1040 asks: give citizen_or_work_authorized true or false for each filer.")
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty")
 
 
 def _social_security(status, income):
@@ -376,7 +387,8 @@ def _social_security(status, income):
             raise _no("Social Security on a separate return is figured here only when the spouses lived apart "
                       "all year.", "Figure it with IRS Publication 915, or prepare this return another way.")
         status = "mfs_apart"
-    return Decimal(taxable_benefits(f"{income['social_security']:.2f}", status, f"{other:.2f}"))
+    return Decimal(taxable_benefits(f"{income['social_security']:.2f}", status, f"{other:.2f}",
+                                    adjustments=f"{income['tax_exempt']:.2f}"))
 
 
 def _agi(status, income):
@@ -425,8 +437,9 @@ def _itemized(q, agi, standard):
 
 def _schedule1(income):
     """The entered Schedule 1 amounts, or None."""
-    part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"])) if value}
-    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("21", income["student_loan"]))
+    part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"]), *income["other_lines"].items())
+             if value}
+    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("18", -income["penalty"]), ("21", income["student_loan"]))
              if value}
     out = {**({"part1": part1} if part1 else {}), **({"part2": part2} if part2 else {})}
     return out or None
@@ -635,12 +648,15 @@ def _compute(q):
     if Decimal(lines.get("17", "0")) or Decimal(lines.get("23", "0")) != se_tax + spent + (Decimal(high["12"]) + Decimal(high["18"]) if high else 0):
         raise _no("This return owes additional taxes that need Schedule 2, which is not printed.")
     money = lambda v: f"{Decimal(v):.2f}"
-    lines.update({"1a": money(income["wages"]), "2a": "0.00", "4a": money(income["ira_distributions"]),
+    lines.update({"1a": money(income["wages"]), "2a": money(income["tax_exempt"]), "4a": money(income["ira_distributions"]),
                   "5a": money(income["pensions"]), "6a": money(income["social_security"]),
                   "11b": lines["11a"], "25a": money(payments["w2_withholding"]),
                   "25b": money(payments["form1099_withholding"]), "25c": money(extra_medicare),
                   "35a": lines["34"], "36": "0.00"})
     lines.setdefault("7a", "0.00")
+    if year == 2026:
+        individual_other_income.direct_deposit(q, lines, year)        # refuses details that don't fit
+        individual_other_income.pin_values(q)
     if year == 2026 and Decimal(lines.get("28", "0")):
         raise _no("The refundable child tax credit needs the 2026 Schedule 3-A, which the IRS has not posted.",
                   "Wait for the final Schedule 3-A.")

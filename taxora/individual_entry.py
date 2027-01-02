@@ -12,6 +12,7 @@ from taxora.individual_filing_credits import BENEFIT_FACTS, BENEFITS, NO_BENEFIT
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
 from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import SIMPLE_FACTS
+from taxora.individual_other_income import FACTS as OTHER_FACTS, TAX_EXEMPT_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
@@ -20,10 +21,10 @@ _BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11
                       ("20b", "Rent of business property"), ("21", "Repairs and maintenance"), ("22", "Supplies"),
                       ("23", "Taxes and licenses"), ("24a", "Travel"), ("24b", "Deductible meals"), ("25", "Utilities"),
                       ("26", "Wages paid"))
-NONE_APPLY = ("None of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
-              "other income, adjustment or credit; tips, overtime or car loan deduction that is not entered here; "
-              "marketplace insurance; household employee; tax-exempt interest; dependent care benefits or an HSA that is not entered here; "
-              "deceased filer; identity protection PIN; nonresident or dual-status alien; main home outside the U.S.")
+NONE_APPLY = ("Apart from what I entered in this form, none of these apply: claimed as someone's dependent; foreign accounts or trusts; any "
+              "other income, adjustment or credit; tips, overtime or car loan deduction; marketplace insurance; household employee; "
+              "tax-exempt interest; dependent care benefits or an HSA; deceased filer; identity protection PIN; nonresident or "
+              "dual-status alien; main home outside the U.S.")
 
 _PERSON = [("first", "First name and middle initial", "text"), ("last", "Last name", "text"),
            ("ssn", "Social security number", "text"), ("occupation", "Occupation", "text"),
@@ -220,7 +221,21 @@ SECTIONS = (
     + [("Adjustments to income",
         [("adjustments.educator_expenses", "Your classroom expenses (K-12 educators)", "text"),
          ("adjustments.spouse_educator_expenses", "Spouse classroom expenses", "text"),
-         ("adjustments.student_loan_interest", "Student loan interest paid (1098-E)", "text")])]
+         ("adjustments.student_loan_interest", "Student loan interest paid (1098-E)", "text"),
+         ("adjustments.early_withdrawal_penalty", "2026 only: penalty on early withdrawal of savings (1099-INT box 2)", "text")])]
+    + [("Other income (2026 only)",
+        [("other_income." + name, label, "text") for name, label in (
+            ("taxable_state_refund", "Taxable part of a state income tax refund"), ("gambling_winnings", "Gambling winnings"),
+            ("alaska_dividends", "Alaska Permanent Fund dividends"), ("jury_duty_pay", "Jury duty pay"), ("prizes", "Prizes and awards"))]
+        + [("other_income.facts_true", "All of these are true: I figured the taxable state refund with the IRS worksheet; I repaid no "
+            "unemployment; I kept any jury pay", "bool"),
+           ("tax_exempt.interest", "Tax-exempt interest (1099-INT box 8)", "text"),
+           ("tax_exempt.facts_true", "None of the tax-exempt interest is from private activity bonds", "bool")]),
+       ("Direct deposit and IRS PINs (2026 only)",
+        [("direct_deposit.routing_number", "Refund: bank routing number", "text"), ("direct_deposit.account_number", "Refund: account number", "text"),
+         ("direct_deposit.account_type", "Refund: kind of account", ("checking", "savings")),
+         ("identity_pins.taxpayer", "Your identity protection PIN from the IRS, if you have one", "text"),
+         ("identity_pins.spouse", "Your spouse's identity protection PIN, if there is one", "text")])]
     + [("Itemized deductions (Schedule A)",
         [("itemize", "Itemize instead of taking the standard deduction", "bool")]
         + [(f"itemized.{name}", label, "text") for name, label in (
@@ -351,6 +366,16 @@ def build(values):
         if "part_year" not in account:
             account["coverage"] = typed.get("coverage") or (q["hsa"].get("coverage", "self") if entry == "second_hsa" else "self")
         q[entry] = account
+    for name, facts in (("other_income", OTHER_FACTS), ("tax_exempt", TAX_EXEMPT_FACTS)):
+        found = part(f"{name}.")
+        true = found.pop("facts_true", None) == "1"
+        if found:
+            q[name] = {**found, "facts": dict.fromkeys(facts, true)}
+    bank = part("direct_deposit.")
+    if set(bank) - {"account_type"}:
+        q["direct_deposit"] = {name: bank.get(name, "") for name in ("routing_number", "account_number", "account_type")}
+    if part("identity_pins."):
+        q["identity_pins"] = part("identity_pins.")
     high = part("high_income.")
     if high:
         q["high_income"] = {"medicare_tax_withheld": high.get("medicare_tax_withheld", ""),
@@ -399,6 +424,7 @@ def build(values):
         listed = {"has_dependents": bool(dependents), "claims_earned_income_credit": on("claim_eic"),
                   "itemizes": on("itemize"),
                   "tips_overtime_or_car_loan_deduction": any(name in q for name in ENTRIES),
+                  "tax_exempt_interest": "tax_exempt" in q, "identity_protection_pin": "identity_pins" in q,
                   "age_65_or_blind": any(q.get(w, {}).get(f) for w in ("taxpayer", "spouse")
                                          for f in ("born_before_1961", "born_before_1962", "blind"))}
         q["confirm"] = {name: listed.get(name, False) for name in CONFIRM_NOT}

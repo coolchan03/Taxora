@@ -942,3 +942,70 @@ def test_the_entry_form_takes_2026_care_benefits():
     got = individual_entry.build(typed)["child_care"]
     assert got["benefits"] == helped()["child_care"]["benefits"] and got["facts"] == helped()["child_care"]["facts"]
     assert "benefits" not in individual_entry.build({"tax_year": "2026", "child_care.facts_true": "1"})["child_care"]
+
+
+def windfall(**more):
+    """50,000 of wages, a 1,000 prize, 50 of jury pay, and a 100 penalty on a savings certificate."""
+    q = wage()
+    q["other_income"] = {"prizes": "1000", "jury_duty_pay": "50", "facts": dict.fromkeys(
+        ("taxable_state_refund_figured_with_the_worksheet", "no_unemployment_repaid", "jury_pay_kept"), True), **more}
+    q["adjustments"] = {"early_withdrawal_penalty": "100"}
+    return q
+
+
+def test_2026_other_income_and_the_penalty_on_early_withdrawal_of_savings():
+    """51,050 - 100 - 16,100 = 34,850: 1,240 + 12% x (34,875 - 12,400) = 3,937."""
+    assert amounts(windfall(), "8", "10", "11a", "15", "16") == [1050, 100, 50950, 34850, 3937]
+
+
+def test_2026_tax_exempt_interest_makes_more_social_security_taxable():
+    """Half of 20,000 and a 20,000 pension is 5,000 over 25,000, so 2,500 is taxable; 2,000 more makes it 3,500."""
+    q = wage()
+    q["income"] = {"pensions": "20000", "pensions_taxable": "20000", "social_security": "20000"}
+    assert amounts(q, "2a", "6b") == [0, 2500]
+    q["tax_exempt"] = {"interest": "2000", "facts": {"none_from_private_activity_bonds": True}}
+    q["confirm"]["tax_exempt_interest"] = True
+    assert amounts(q, "2a", "6b", "11a") == [2000, 3500, 23500]
+
+
+def banked(**change):
+    q = wage()
+    q["direct_deposit"] = {"routing_number": "021000021", "account_number": "12-345678", "account_type": "savings", **change}
+    q["identity_pins"] = {"taxpayer": "012345"}
+    q["confirm"]["identity_protection_pin"] = True
+    return q
+
+
+def test_a_2026_refund_goes_to_the_bank_and_the_pin_is_printed():
+    from taxora import individual_2026 as year
+    page = year.header(banked(), [])
+    assert (page[2, "w3"], page[2, "w4"], page[2, "w9"]) == ("021000021", "12-345678", "012345")
+    assert page[2, "cb16"] == "X" and (2, "cb15") not in page
+    assert (2, "cb15") in year.header(banked(account_type="checking"), [])
+
+
+@pytest.mark.parametrize("make, why", [
+    (lambda: windfall(unemployment="5"), "income"),
+    (lambda: banked(routing_number="021000022"), "wrong digit"),
+    (lambda: {**banked(), "payments": {"w2_withholding": "0"}}, "no refund"),
+    (lambda: {**banked(), "identity_pins": {"taxpayer": "12345"}}, "six digits"),
+    (lambda: {**wage(), "identity_pins": {"taxpayer": "123456"}}, "identity_protection_pin"),
+])
+def test_2026_details_it_cannot_take_are_refused(make, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(make())
+
+
+def test_the_entry_form_takes_the_2026_details():
+    from taxora import individual_entry
+    typed = {"tax_year": "2026", "filing_status": "single", "none_apply": "1", "other_income.prizes": "1000", "other_income.jury_duty_pay": "50",
+             "other_income.facts_true": "1", "adjustments.early_withdrawal_penalty": "100", "tax_exempt.interest": "2000", "tax_exempt.facts_true": "1",
+             "direct_deposit.routing_number": "021000021", "direct_deposit.account_number": "12-345678", "direct_deposit.account_type": "savings",
+             "identity_pins.taxpayer": "012345"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)
+    assert got["other_income"] == windfall()["other_income"] and got["adjustments"] == windfall()["adjustments"]
+    assert got["tax_exempt"] == {"interest": "2000", "facts": {"none_from_private_activity_bonds": True}}
+    assert (got["direct_deposit"], got["identity_pins"]) == (banked()["direct_deposit"], banked()["identity_pins"])
+    assert got["confirm"]["tax_exempt_interest"] is got["confirm"]["identity_protection_pin"] is True
+    assert "direct_deposit" not in individual_entry.build({"tax_year": "2026", "direct_deposit.account_type": "checking"})

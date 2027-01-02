@@ -1,4 +1,5 @@
-"""Other ordinary income, tax-exempt interest, a small foreign tax credit and IRS identity PINs on a 2025 Form 1040 filing copy.
+"""Other ordinary income, tax-exempt interest, a small foreign tax credit IRS identity PINs and direct deposit on a Form 1040
+filing copy. A 2026 copy takes all but the foreign tax credit.
 
 `other_income` fills Schedule 1 lines 1, 7, 8b, 8g, 8h and 8i; `tax_exempt` fills Form 1040 line 2a, which makes more social
 security taxable and counts as investment income for the earned income credit. Sources: f1040--2025.pdf and
@@ -10,6 +11,7 @@ as a stored web copy on 2027-01-01; the regular tax it can't exceed is line 20 o
 import re
 from decimal import Decimal
 
+from .form1045 import _ACCOUNT as ACCOUNT, _ROUTING as ROUTING
 from .individual_schedules import _no, _whole_amount
 
 LINES = {"taxable_state_refund": "1", "unemployment": "7", "gambling_winnings": "8b", "alaska_dividends": "8g",
@@ -18,7 +20,8 @@ FACTS = ("taxable_state_refund_figured_with_the_worksheet", "no_unemployment_rep
 TAX_EXEMPT_FACTS = ("none_from_private_activity_bonds",)
 FOREIGN_TAX_FACTS = ("all_on_forms_1099_int_and_1099_div", "no_other_foreign_income", "shares_held_at_least_16_days",
                      "owed_to_a_country_the_credit_allows", "not_deducted_on_schedule_a")
-PIN_BOXES = {"taxpayer": "w9", "spouse": "w11"}  # Form 1040 page 2
+PIN_BOXES = {"taxpayer": "w9", "spouse": "w11"}  # Form 1040 page 2, in both years
+DEPOSIT_BOXES = {2025: {"checking": "cb16", "savings": "cb17"}, 2026: {"checking": "cb15", "savings": "cb16"}}
 
 
 def _facts(given, facts, what):
@@ -95,3 +98,24 @@ def pin_values(q):
     if any(type(pin) is not str or not re.fullmatch(r"\d{6}", pin) for pin in given.values()):
         raise _no("identity_pins must each be the six digits in the IRS notice.")
     return {(2, PIN_BOXES[who]): pin for who, pin in given.items()}
+
+
+def direct_deposit(q, lines, year=2025):
+    """Lines 35b to 35d, {} without the entry. The lines may be left blank."""
+    if "direct_deposit" not in q:
+        return {}
+    given, parts = q["direct_deposit"], ("routing_number", "account_number", "account_type")
+    if type(given) is not dict or set(given) != set(parts):
+        raise _no("direct_deposit needs exactly: " + ", ".join(parts) + ".")
+    if not Decimal(lines["35a"]):
+        raise _no("direct_deposit is given but there is no refund.", "Remove direct_deposit.")
+    for name, pattern, rule in (("routing_number", ROUTING, "a 9-digit bank routing number"),
+                                ("account_number", ACCOUNT, "1 to 17 letters, digits or dashes, without spaces"),
+                                ("account_type", re.compile("checking|savings"), "checking or savings")):
+        if type(given[name]) is not str or not pattern.fullmatch(given[name]):
+            raise _no(f"direct_deposit {name} must be {rule}.")
+    digits = [int(d) for d in given["routing_number"]]
+    if sum(d * w for d, w in zip(digits, (3, 7, 1) * 3)) % 10:  # the bank routing number's check digit
+        raise _no("direct_deposit routing_number has a wrong digit.", "Copy it again from a check or the bank.")
+    return {(2, "w3"): given["routing_number"], (2, "w4"): given["account_number"],
+            (2, DEPOSIT_BOXES[year][given["account_type"]]): "X"}

@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: direct deposit and other ordinary income on a mailed 2026 Form 1040
+
+- A 2026 copy now takes direct deposit, IRS identity PINs, tax-exempt interest, other ordinary income on Schedule 1, and the penalty on
+  early withdrawal of savings. Hand check: 50,000 of wages, 1,050 of other income and a 100 penalty leave 34,850, and the tax is 3,937.
+- **Checked:** Form 1040 page 2, Schedule 1 and the phone screen were looked at.
+
 ## 2027-01-02: employer child care benefits on a mailed 2026 Form 1040
 
 - **`individual_care_2026`** fills Form 2441 Part III. Hand check: 5,000 of benefits leaves 1,000 of the 6,000 limit, and 35% is 350.

@@ -184,6 +184,9 @@ a joint return, and six `facts` that must be true: `care_was_so_the_filers_could
 `providers_were_not_the_spouse_a_parent_a_dependent_or_the_filers_child_under_19`, `no_dependent_care_benefits_from_an_employer`,
 `no_2025_expenses_paid_in_2026` and `no_household_employee`.
 
+On a 2026 file, `other_income` (without `unemployment`, which goes in `income`), `tax_exempt`, `direct_deposit` and `identity_pins` have the
+same shape as in 2025, and `adjustments` can hold `early_withdrawal_penalty`.
+
 On a 2026 file, `child_care` can hold `benefits`, as in 2025, with the years in its names moved on by one, such as
 `forfeited_or_carried_to_2027`. Benefits that are taxable are refused.
 

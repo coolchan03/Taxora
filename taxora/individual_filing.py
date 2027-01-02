@@ -34,7 +34,6 @@ from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
 from .eic_2025 import LIMIT as EIC_LIMIT
 from .filing_approval import signed
-from .form1045 import _ACCOUNT as ACCOUNT, _ROUTING as ROUTING
 from .form1040_from_data import form1040_from_data
 from .form1040_pdf import _convert, default_template_dir
 from .form1065_pdf import _append_statements, _statement_lines
@@ -408,33 +407,12 @@ def _figured(q):
     return lines, result["trace"].get("schedule8812"), payers, seniors, itemized, earned, attached
 
 
-def _direct_deposit(q, lines):
-    """Lines 35b to 35d, {} without the entry. The lines may be left blank."""
-    if "direct_deposit" not in q:
-        return {}
-    given, parts = q["direct_deposit"], ("routing_number", "account_number", "account_type")
-    if type(given) is not dict or set(given) != set(parts):
-        raise _no("direct_deposit needs exactly: " + ", ".join(parts) + ".")
-    if not Decimal(lines["35a"]):
-        raise _no("direct_deposit is given but there is no refund.", "Remove direct_deposit.")
-    for name, pattern, rule in (("routing_number", ROUTING, "a 9-digit bank routing number"),
-                                ("account_number", ACCOUNT, "1 to 17 letters, digits or dashes, without spaces"),
-                                ("account_type", re.compile("checking|savings"), "checking or savings")):
-        if type(given[name]) is not str or not pattern.fullmatch(given[name]):
-            raise _no(f"direct_deposit {name} must be {rule}.")
-    digits = [int(d) for d in given["routing_number"]]
-    if sum(d * w for d, w in zip(digits, (3, 7, 1) * 3)) % 10:  # the bank routing number's check digit
-        raise _no("direct_deposit routing_number has a wrong digit.", "Copy it again from a check or the bank.")
-    return {(2, "w3"): given["routing_number"], (2, "w4"): given["account_number"],
-            (2, "cb16" if given["account_type"] == "checking" else "cb17"): "X"}
-
-
 def figure(q):
     """{form: {(page, map key): text}} for Form 1040 and the schedules this return needs."""
     lines, credit, payers, seniors, itemized, earned, attached = _figured(q)
     page = _convert("1040", lines, 2025)
     page.update(_header_values(q))
-    page.update(_direct_deposit(q, lines))
+    page.update(misc.direct_deposit(q, lines))
     page.update(misc.pin_values(q))
     page.update(attached.pop("1040", {}))
     out = {"1040": page, **attached}

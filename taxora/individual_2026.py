@@ -16,6 +16,7 @@ from . import individual_additional_2026
 from . import form1040_print_2026 as review
 from . import individual_care_2026
 from . import individual_filing_savings as savings
+from . import individual_other_income as misc
 from . import individual_simple_business as individual_business
 from . import print_2026
 from .form1065_pdf import _append_statements, _statement_lines
@@ -42,7 +43,7 @@ ROWS = 4                                                   # dependents that fit
 DETAIL = ("1a", "2a", "4a", "5a", "6a", "25a", "25b", "25c", "35a", "36")
 
 
-def header(q, dependents):
+def header(q, dependents, lines=None):
     """{(page, map key): text} for the identity, status, question and dependent boxes."""
     out = {(1, STATUS_BOX[q["filing_status"]]): "X", (1, "cb14" if q["digital_assets"] else "cb15"): "X",
            (1, "cb5"): "X"}   # main home in the U.S. for more than half of 2026
@@ -69,6 +70,9 @@ def header(q, dependents):
     for who, key in (("taxpayer", "w8"), ("spouse", "w10")):
         if str(q.get(who, {}).get("occupation", "")).strip():
             out[(2, key)] = q[who]["occupation"].strip()
+    out.update(misc.pin_values(q))
+    if "direct_deposit" in q:
+        out.update(misc.direct_deposit(q, lines or {"35a": "1"}, 2026))
     if q.get("decline_earned_income_credit"):
         out[(2, "cb13")] = "X"
     if len(dependents) > ROWS:
@@ -159,7 +163,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
     folder = Path(template_dir)
     data = result["form1040"]
     detail = {key: lines[key] for key in DETAIL if key in lines}
-    primary = header(q, dependents)
+    primary = header(q, dependents, lines)
     primary.update(review._page_values("1040", review.form1040_lines(data, detail)))
     # Schedules 1 and 8812 name their header boxes w_name and w_ssn in the 2026 maps; B and D use w1 and w2.
     named = {(1, "w_name"): names, (1, "w_ssn"): q["taxpayer"]["ssn"]}
