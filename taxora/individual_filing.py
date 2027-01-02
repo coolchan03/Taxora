@@ -28,7 +28,7 @@ from pypdf import PdfReader, PdfWriter
 from . import individual_adjustments as personal, individual_business as business, individual_eic as eic, individual_filing_credits as extras
 from . import individual_filing_1a as additional, individual_filing_savings as savings
 from . import individual_claimed as claimed, individual_early as early, individual_extra_payments as extra_payments, individual_farm as farming, individual_gifts as gifts, individual_head as head, individual_high_income as high, individual_home_energy as energy, individual_household as household, individual_ira_basis as basis, individual_kiddie as kiddie, individual_k1 as passthrough, individual_marketplace as marketplace, individual_other_income as misc, individual_qbi as limited, individual_rental as rental, individual_rollovers as rollovers
-from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses, individual_adoption as adopting, individual_uncollected as unpaid, individual_unreported_tips as untold
+from . import individual_sales as sales, individual_schedules as schedules, individual_status as statuses, individual_adoption as adopting, individual_child_election as election, individual_uncollected as unpaid, individual_unreported_tips as untold
 from .business_attachments import _keys as box_keys
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
@@ -64,7 +64,7 @@ PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments"}
 OPTIONAL = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "foreign_tax", "marketplace", "age_blind",
             "retirement", "early_withdrawals", "itemized", "donated_goods", "earned_income_credit", "direct_deposit", "business", "second_business", "business_deduction", "capital_gains", "depreciation",
-            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "adoption", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
+            "adjustments", "ira_deduction", "ira_basis", "rentals", "child_care", "education", "savers_credit", "hsa", "second_hsa", "high_income", "home_energy", "home_person", "household", "k1_income", "payroll_taxes_withheld", "released_children", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "excess_social_security", "extension_payment", "claimed_by_another", "farm", "unreported_tips", "uncollected_tax_wages", "adoption", "child_income", "other_income", "separate", "surviving_spouse", "tax_exempt", "identity_pins",
             *additional.ENTRIES}
 PERSON = ("first", "last", "ssn", "occupation")
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
@@ -164,6 +164,9 @@ def _checked(q):
     unusual, tax_exempt = misc.figure(q), misc.tax_exempt(q)
     if savings.hsa_income(q):
         unusual = {**unusual, "8f": savings.hsa_income(q)}
+    elected = election.figure(q)
+    if elected and elected["income"]:
+        unusual = {**unusual, "8z": elected["income"]}
     other += sum(unusual.values())
     k1 = passthrough.figure(q, income, gains)
     share = k1["net"] if k1 else Decimal(0)
@@ -307,6 +310,10 @@ def _figured(q):
         if childs["line18"] is not None:
             given["overrides"] = {"16": f"{childs['line18']:.2f}"}
             result = form1040_from_data(**given, schedule3=dict(paid) or None)
+    elected = election.figure(q)
+    if elected:
+        given["overrides"] = {"16": f"{Decimal(result['form1040']['16']) + elected['tax']:.2f}"}
+        result = form1040_from_data(**given, schedule3=dict(paid) or None)
     # Each credit is limited by the tax less the credits before it, so each needs another pass.
     tax, schedule3 = Decimal(result["form1040"]["18"]), dict(paid)
     abroad = misc.foreign_tax(q, income, Decimal(result["form1040"]["16"]) + owed_back)
@@ -391,6 +398,9 @@ def _figured(q):
         attached["5329"] = early.print_values(q, soon, over)
     if staff:
         attached["1040sh"] = household.print_values(q, staff)
+    if elected:
+        sheets = election.print_values(q, elected)
+        attached["8814"] = sheets if len(sheets) > 1 else sheets[0]
     if childs:
         attached["8615"] = kiddie.print_values(q, childs)
     if nondeductible:
@@ -428,6 +438,8 @@ def _figured(q):
         sheet[1, "6"] = money(farm["profit"])
     if rent or unusual or k1 or farm:
         sheet.update({**misc.sheet_values(unusual), (1, "10"): money(lines["8"])})
+        if "8z" in unusual:
+            sheet[1, "w7"] = "Form 8814"
     if rent or k1:
         sheet[1, "5"] = money(schedule_e)
     if rent:
@@ -489,6 +501,8 @@ def figure(q):
         page.update(schedules.dependent_boxes(q, credit["dependents"]))
         if Decimal(credit["lines"]["12"]):  # line 12 says to stop when income leaves no credit
             out["1040s8"] = schedules.schedule_8812(q, credit)
+    if election.ENTRY in q:
+        page[2, "cb9"] = "X"  # line 16, box 1: Form 8814
     for who, answers in q.get("age_blind", {}).items():
         page.update({(2, box): "X" for box, fact in zip(schedules.AGE_BOXES[who], schedules.AGE_BLIND) if answers[fact]})
     if itemized:

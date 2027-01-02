@@ -8,7 +8,7 @@ that every question shown is answered; `individual_filing` checks the answers. A
 from calendar import month_name
 
 from .diagnostics import refuse
-from . import individual_farm, individual_home, individual_simple, individual_adoption, individual_uncollected, individual_unreported_tips
+from . import individual_farm, individual_home, individual_simple, individual_adoption, individual_child_election, individual_uncollected, individual_unreported_tips
 from .individual_business import SAME_ADDRESS
 from .individual_equipment import YEARS
 from .individual_filing_1a import ENTRIES, SEVERAL_JOBS_NOTE
@@ -510,6 +510,15 @@ def screens():
                           "Needed when interest or ordinary dividends are over $1,500."),
                 tables=[_table("interest_payers", "Interest", "Add an interest payer", 14, _PAYER, optional=True),
                         _table("dividend_payers", "Dividends", "Add a dividend payer", 15, _PAYER, optional=True)]),
+        _screen("A child's interest and dividends (Form 8814)", [
+            *(_fact(f"child_income.facts.{name}", label) for name, label in zip(individual_child_election.FACTS, individual_child_election.FACT_LABELS))],
+            gate=_ask("gate.child_income", "Report a child's interest and dividends on this return?",
+                      "Instead of the child filing a return. It can cost more tax than the child's own return."),
+            tables=[_table("child_income.children", "Child", "Add a child", individual_child_election.CHILDREN, [
+                _f("name", "Child's full name"), _f("ssn", "Child's SSN"), _money("interest", "Taxable interest", "Enter 0 for none.", optional=False),
+                _money("ordinary_dividends", "Ordinary dividends", "Form 1099-DIV, box 1a. Enter 0 for none.", optional=False),
+                _money("qualified_dividends", "Qualified dividends", "Box 1b, part of box 1a. Enter 0 for none.", optional=False),
+                _money("capital_gain_distributions", "Capital gain distributions", "Box 2a. Enter 0 for none.", optional=False)])]),
         _screen("Other income (Schedule 1)", [
             *(_money("other_income." + name, label, note) for name, label, note in _OTHER_INCOME),
             *(_fact("other_income.facts." + name, label) for name, label in _OTHER_FACTS)],
@@ -1069,7 +1078,7 @@ GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": 
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
-         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.adoption": ("adoption",), "gate.uncollected": ("uncollected_tax_wages",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
+         "gate.rentals": ("rentals",), "gate.k1": ("k1_income",), "gate.farm": ("farm",), "gate.child_income": ("child_income",), "gate.adoption": ("adoption",), "gate.uncollected": ("uncollected_tax_wages",), "gate.unreported_tips": ("unreported_tips",), "gate.child_care": ("child_care",), "gate.education": ("education",),
          "gate.tips": ("tips",), "gate.tips_by_employer": ("tips_by_employer",), "gate.overtime": ("overtime",), "gate.car_loans": ("car_loans",),
          "gate.savers": ("savers_credit",), "gate.hsa": ("hsa",), "gate.second_hsa": ("second_hsa",), "gate.home_energy": ("home_energy",), "gate.foreign_tax": ("foreign_tax",), "gate.high": ("high_income",), "gate.business_deduction": ("business_deduction",),
          "gate.other_income": ("other_income",), "gate.excess_social_security": ("excess_social_security",)}

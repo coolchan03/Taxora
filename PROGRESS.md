@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: a child's interest and dividends on a parent's mailed 2025 Form 1040
+
+- 2025 copies print Form 8814 for each child (`child_income`), Schedule 1 line 8z and box 1 of Form 1040 line 16. Hand check: 3,500 adds 800 of
+  income, taxed 96 at 12%, and 135.
+- **Checked:** Form 1040 page 2, Schedule 1 and two Forms 8814 were looked at, and the questions on a phone-size screen.
+
 ## 2027-01-02: the adoption credit on mailed 2025 Forms 1040
 
 - 2025 copies print Form 8839 (`adoption`), with Form 1040 line 30 and Schedule 3 line 6c. Hand check: a joint return with two other children,
