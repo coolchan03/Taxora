@@ -159,7 +159,7 @@ def credit_impossible(q, income, children):
 
 
 ITEMS = ("medical", "state_income_tax", "sales_tax", "real_estate_tax", "personal_property_tax",
-         "mortgage_interest_1098", "mortgage_average_balance", "cash_gifts")
+         "mortgage_interest_1098", "mortgage_average_balance", "cash_gifts", "gambling_losses")
 ITEM_FACTS = ("net_of_reimbursements", "mortgage_used_only_for_home", "gifts_to_public_charities_with_records",
               "no_gift_carryover")
 MORTGAGE_LIMIT = Decimal("750000")  # the lowest debt limit, so a larger loan is refused, not figured
@@ -192,6 +192,10 @@ def figure_a(q, agi, standard):
         raise _no(f"Mortgage debt over ${most:,.0f} can limit the interest, which is not figured here.")
     if have["cash_gifts"] > agi * Decimal("0.60"):
         raise _no("Cash gifts over 60% of income leave a carryover, which is not figured here.")
+    winnings = _whole_amount((q.get("other_income") or {}).get("gambling_winnings", "0"), "gambling_winnings")
+    if have["gambling_losses"] > winnings:
+        raise _no("Gambling losses can't be more than the gambling winnings on the return.", "Enter no more than the winnings.")
+    from .individual_gifts import figure as donated
     out = {"1": have["medical"], "2": agi, "3": (agi * Decimal("0.075")).quantize(Decimal(1), ROUND_HALF_UP)}
     out["4"] = max(Decimal(0), out["1"] - out["3"])
     out["5a"] = have["state_income_tax"] + have["sales_tax"]
@@ -200,8 +204,9 @@ def figure_a(q, agi, standard):
     limit, _ = salt_limit(q["filing_status"], cents(f"{agi:.2f}"))
     out["5e"] = out["7"] = min(out["5d"], Decimal(usd(limit)))
     out["8a"] = out["8e"] = out["10"] = have["mortgage_interest_1098"]
-    out["11"] = out["14"] = have["cash_gifts"]
-    out["17"] = out["4"] + out["7"] + out["10"] + out["14"]
+    out["11"], out["12"] = have["cash_gifts"], donated(q, agi, have["cash_gifts"])
+    out["14"], out["16"] = out["11"] + out["12"], have["gambling_losses"]
+    out["17"] = out["4"] + out["7"] + out["10"] + out["14"] + out["16"]
     if out["17"] <= standard:
         raise _no("The itemized deductions are not more than the standard deduction.",
                   "Leave out itemized to use the standard deduction.")
@@ -214,6 +219,8 @@ def schedule_a_values(q, lines):
     out = {(1, "w1"): name, (1, "w2"): ssn}
     shown = set(lines) if lines["1"] else set(lines) - {"1", "2", "3", "4"}
     out.update({(1, line): f"{lines[line]:.2f}" for line in shown if lines[line] or line in ("4", "17")})
+    if lines["16"]:
+        out[1, "w5"] = "Gambling losses"
     if "sales_tax" in q["itemized"]:
         out[1, "cb1"] = "X"
     return out

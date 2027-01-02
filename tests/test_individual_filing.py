@@ -2127,6 +2127,36 @@ def two_savers(first="family", second="family", share="4275", **change):
     return q
 
 
+GOODS_FACTS = {name: True for name in (
+    "clothing_and_household_items_in_good_used_condition_or_better", "nothing_worth_more_than_it_cost",
+    "no_vehicle_boat_aircraft_securities_or_business_inventory", "given_outright_to_public_charities",
+    "written_acknowledgment_for_each_gift_of_250_or_more")}
+
+
+def goods_row(value, **change):
+    return {"charity": "Sample Thrift", "charity_address": "9 Pine St, Austin, TX 78701", "description": "Clothing, good used condition",
+            "given": "06/15/2025", "value": value, "method": "Thrift shop prices", **change}
+
+
+def small_giver(total="450", *items):
+    q = itemizer()
+    q["donated_goods"] = {"total": total, "items": list(items), "facts": dict(GOODS_FACTS)}
+    return q
+
+
+def goods_giver():
+    """800 of furniture and 200 of clothes."""
+    return small_giver("1000", goods_row("800", description="Sofa and table, good used condition", acquired="05/2019",
+                                         how_acquired="Purchase", cost="2400"), goods_row("200"))
+
+
+def losing_gambler():
+    q = itemizer()
+    q["other_income"] = {"gambling_winnings": "3000", "facts": dict(OTHER_FACTS)}
+    q["itemized"]["gambling_losses"] = "2500"
+    return q
+
+
 def saving_student_family():
     q = retirement_saver(student_family(pupil("taxpayer"), q=minded(earned=("40000", "30000"))), wages="70000")
     return q
@@ -2270,6 +2300,44 @@ def test_each_spouse_with_an_hsa_excess_has_a_form_5329():
     (lambda: health_saver(contributions="4800", excess_left_in_the_account={"account_value": "1", "facts": {}}), "none_over_the_limit_from_2024"),
 ])
 def test_hsa_excesses_that_cannot_be_figured_are_refused(make, why):
+    with pytest.raises(DiagnosticError, match=why):
+        f.figure(make())
+
+
+def test_donated_goods_go_on_schedule_a_line_12():
+    sheets = f.figure(small_giver())
+    assert _amounts(sheets["1040sa"], (1, "11"), (1, "12"), (1, "14"), (1, "17")) == [5000, 450, 5450, 38200]
+    assert "8283" not in sheets
+
+
+def test_donated_goods_over_500_dollars_print_form_8283():
+    sheets = f.figure(goods_giver())
+    sheet = sheets["8283"]
+    assert Decimal(sheets["1040sa"][1, "12"]) == 1000
+    assert sheet[1, "w1"] == "Sam Sample & Pat Sample" and sheet[1, "w5"] == "Sample Thrift\n9 Pine St, Austin, TX 78701"
+    assert sheet[1, "w6"] == "Sofa and table, good used condition" and (1, "w7") not in sheet   # w7 is the vehicle number
+    assert [sheet[1, f"w{n}"] for n in range(17, 23)] == ["06/15/2025", "05/2019", "Purchase", "2400.00", "800.00", "Thrift shop prices"]
+    assert sheet[1, "w23"] == "06/15/2025" and sheet[1, "w27"] == "200.00" and not {(1, "w24"), (1, "w25"), (1, "w26")} & set(sheet)
+
+
+def test_gambling_losses_go_on_schedule_a_up_to_the_winnings():
+    """Medical is 12,000 less 7.5% of 153,000, 11,475, or 525: 37,525 + 2,500."""
+    sheet = f.figure(losing_gambler())["1040sa"]
+    assert _amounts(sheet, (1, "16"), (1, "17")) == [2500, 40025] and sheet[1, "w5"] == "Gambling losses"
+
+
+@pytest.mark.parametrize("make,why", [
+    (lambda: small_giver("501"), "Form 8283"),
+    (lambda: small_giver("1000", goods_row("800", acquired="05/2019", how_acquired="Purchase", cost="2400")), "add up"),
+    (lambda: small_giver("800", goods_row("800")), "acquired, cost, how_acquired"),
+    (lambda: small_giver("800", goods_row("800", acquired="05/2019", how_acquired="Purchase", cost="700")), "worth more than it cost"),
+    (lambda: small_giver("600", goods_row("300", given="06/15/2024"), goods_row("300")), "2025"),
+    (lambda: small_giver("5001", goods_row("5001", acquired="05/2019", how_acquired="Purchase", cost="9000")), "5,000"),
+    (lambda: {**small_giver(), "itemized": {**small_giver()["itemized"], "cash_gifts": "45000"}}, "30%"),
+    (lambda: {**single(), "donated_goods": small_giver()["donated_goods"]}, "itemized"),
+    (lambda: {**losing_gambler(), "itemized": {**losing_gambler()["itemized"], "gambling_losses": "3001"}}, "winnings"),
+])
+def test_gifts_and_losses_that_cannot_be_deducted_are_refused(make, why):
     with pytest.raises(DiagnosticError, match=why):
         f.figure(make())
 

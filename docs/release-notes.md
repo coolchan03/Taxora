@@ -77,6 +77,7 @@ More of the app works without writing files by hand, and more returns can be mai
 - **Newly final on irs.gov:** Form 8995 and the 2026 instructions for Forms 6251, 8889, 3800, 8993 and Schedule 8812. They were read as stored copies. This container's network refuses irs.gov, so none is downloaded or hash-pinned.
 - **Form 8889 for 2026** takes part-year, mixed and age 55 coverage and the spouses' split, with its own entry screen and check boxes. **Form 6251 line 4** adds the married-filing-separately amount above $640,200.
 - **2025 and 2024 fix:** Form 8889 line 1 now says family whenever December 1 was family coverage, even if self-only coverage lasted longer.
+- **Donated goods** up to $5,000 (Schedule A line 12, with Form 8283 over $500) and **gambling losses** up to the winnings on a 2025 Form 1040 copy to mail.
 - **HSA money over the limit** that stays in the account: Form 5329 Part VII and its 6% tax on a 2025 Form 1040 copy to mail.
 - **Two health savings accounts** on a joint 2025 Form 1040 copy to mail: one Form 8889 for each spouse, with the family limit split as they choose.
 - **Dependent care benefits (W-2 box 10)** on a 2025 Form 1040 copy to mail: Form 2441 Part III, and the smaller credit that is left.

@@ -1,5 +1,10 @@
 # Taxora progress
 
+## 2027-01-02: donated goods and gambling losses on a mailed 2025 Form 1040
+
+- **`taxora/individual_gifts.py`** fills Schedule A line 12 and Form 8283 Section A; `gambling_losses` fills line 16. Looking at the first filled page showed the description in the vehicle number box; fixed and covered by a test.
+- **Checked:** Schedule A, both Form 8283 pages and the phone screen were looked at. Hand check: 525 of medical, 14,000 of taxes, 18,000 of interest, 5,000 of gifts and 2,500 of losses make 40,025.
+
 ## 2027-01-02: HSA money over the limit on a mailed 2025 Form 1040
 
 - **`excess_left_in_the_account`** fills Form 5329 Part VII, one form for each spouse, together with Part I when there was an early withdrawal. Hand check: 4,800 put in against a 4,300 limit owes 6% of 500, 30. The arithmetic is printed on the pinned form. The stored instructions are the 2026 revision, so their line 47 wording still has to be compared with `i5329--2025.pdf`.

@@ -179,6 +179,12 @@ _HSA_FACTS = (
     ("no_archer_msa_or_ira_funding_distribution", "No Archer MSA, and no transfer from an IRA to the HSA"),
     ("no_rollover_or_excess_withdrawn", "No rollover between HSAs, and no extra contribution taken back out"),
     ("no_testing_period_failed_in_2025", "No HSA amount from an earlier year became taxable because coverage ended"))
+_GOODS_FACTS = (
+    ("clothing_and_household_items_in_good_used_condition_or_better", "Clothes and household goods were in good used condition or better"),
+    ("nothing_worth_more_than_it_cost", "Nothing was worth more than it cost"),
+    ("no_vehicle_boat_aircraft_securities_or_business_inventory", "No vehicle, boat, aircraft, stock or business inventory was given"),
+    ("given_outright_to_public_charities", "Everything was given outright, with nothing in return, to public charities"),
+    ("written_acknowledgment_for_each_gift_of_250_or_more", "There is a written receipt from the charity for each gift of $250 or more"))
 _OTHER_INCOME = (("unemployment", "Unemployment pay", "Box 1 of Form 1099-G."),
                  ("taxable_state_refund", "Taxable state income tax refund", "Only the part the worksheet makes taxable."),
                  ("gambling_winnings", "Gambling winnings", "Before any losses."), ("prizes", "Prizes and awards", ""),
@@ -918,11 +924,25 @@ def screens():
             _money(a + "mortgage_interest_1098", "Mortgage interest (Form 1098)"),
             _money(a + "mortgage_average_balance", "Average mortgage balance in 2025", "Needed with mortgage interest."),
             _money(a + "cash_gifts", "Cash gifts to charity"),
+            _money(a + "gambling_losses", "Gambling losses", "No more than the gambling winnings entered as other income."),
             _fact(a + "facts.net_of_reimbursements", "The amounts leave out anything reimbursed"),
             _fact(a + "facts.mortgage_used_only_for_home", "Every mortgage was used only to buy, build or improve the home"),
             _fact(a + "facts.gifts_to_public_charities_with_records", "Gifts went to public charities and there are records"),
             _fact(a + "facts.no_gift_carryover", "No gifts carried over from earlier years")],
             gate=_ask("confirm.itemizes", "Itemize deductions?", "Only when they are more than the standard deduction.")),
+        _screen("Donated goods (Schedule A and Form 8283)", [
+            _money("donated_goods.total", "Value of all goods given to charity in 2025", "What they would sell for used.", optional=False),
+            *(_fact("donated_goods.facts." + name, label) for name, label in _GOODS_FACTS)],
+            gate=_ask("gate.goods", "Were clothes, furniture or other goods given to charity?"),
+            when=(("confirm.itemizes", "yes"),), note="Goods worth more than $500 in all need each gift listed, for Form 8283.",
+            tables=[_table("donated_goods.items", "Gift", "Add a gift", 4, [
+                _f("charity", "Charity's name"), _f("charity_address", "Charity's street, city, state and ZIP code"),
+                _f("description", "What was given and its condition", help="Such as: Clothing, good used condition."),
+                _f("given", "Date given", help="MM/DD/YYYY."), _money("value", "Value when given", optional=False),
+                _f("method", "How the value was found", help="Such as: Thrift shop prices."),
+                _f("acquired", "Month the goods were bought or received", optional=True, help="MM/YYYY or VARIOUS. Needed for a gift over $500."),
+                _f("how_acquired", "How they were acquired", optional=True, help="Such as: Purchase. Needed over $500."),
+                _money("cost", "What they cost", "Needed for a gift over $500.")], optional=True)]),
         _screen("Earned income credit", [
             _ask("confirm.claims_earned_income_credit", "Claim the credit?", "Taxora tells you when the answer doesn't match the figures."),
             _f(e + "birth_dates.taxpayer", "Taxpayer birth date", "date"),
@@ -947,7 +967,7 @@ def screens():
 
 # The part of the return each yes or no question stands for, when it isn't a stored answer itself.
 GATES = {"gate.payroll_withheld": ("payroll_taxes_withheld",), "gate.released": ("released_children",), "gate.home_person": ("home_person",), "gate.schedule_b": ("interest_payers", "dividend_payers", "foreign_trust"), "gate.retirement": ("retirement",), "gate.early": ("early_withdrawals",),
-         "gate.business": ("business",), "gate.second_business": ("second_business",), "gate.sales": ("capital_gains",), "gate.eic": ("earned_income_credit",),
+         "gate.business": ("business",), "gate.second_business": ("second_business",), "gate.sales": ("capital_gains",), "gate.goods": ("donated_goods",), "gate.eic": ("earned_income_credit",),
          "gate.deposit": ("direct_deposit",),
          "gate.depreciation": ("depreciation",),
          "gate.adjustments": ("adjustments",), "gate.ira": ("ira_deduction",), "gate.ira_basis": ("ira_basis",), "gate.rollovers": ("rollovers",), "gate.ira_gifts": ("charitable_ira_gifts",), "gate.officer": ("public_safety_premiums",),
