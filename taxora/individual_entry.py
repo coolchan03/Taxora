@@ -12,6 +12,7 @@ from taxora.individual_filing_credits import BENEFIT_FACTS, BENEFITS, NO_BENEFIT
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
 from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import SIMPLE_FACTS
+from taxora.individual_ira_2026 import AGE_50, FACTS as IRA_FACTS
 from taxora.individual_other_income import FACTS as OTHER_FACTS, TAX_EXEMPT_FACTS
 from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
 from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, RELATIONS
@@ -244,6 +245,13 @@ SECTIONS = (
             "unemployment; I kept any jury pay", "bool"),
            ("tax_exempt.interest", "Tax-exempt interest (1099-INT box 8)", "text"),
            ("tax_exempt.facts_true", "None of the tax-exempt interest is from private activity bonds", "bool")]),
+       ("IRA contributions (2026 only)",
+        [field for who, name in (("taxpayer", "Your"), ("spouse", "Your spouse's")) for field in (
+            (f"ira_deduction.{who}.contribution", f"{name} traditional IRA contribution for 2026", "text"),
+            (f"ira_deduction.{who}.covered_by_plan_at_work", f"{name} job had a retirement plan (W-2 box 13)", "bool"),
+            (f"ira_deduction.{who}.age_50_by_end_of_2026", f"{'You were' if who == 'taxpayer' else 'Your spouse was'} 50 or older at the end of 2026", "bool"))]
+        + [("ira_deduction.facts_true", "Both are true: the money went into a traditional IRA by April 15, 2027; nobody put money in a Roth "
+            "IRA for 2026", "bool")]),
        ("Rental property (Schedule E, 2026 only)",
         [(f"rentals.properties.{n}.{name}", f"Property {n + 1}: {label}", kind) for n in range(3) for name, label, kind in _RENTAL]
         + [("rentals.other_expense", "What the other rental expenses are", "text"),
@@ -395,6 +403,12 @@ def build(values):
         true = found.pop("facts_true", None) == "1"
         if found:
             q[name] = {**found, "facts": dict.fromkeys(facts, true)}
+    iras = part("ira_deduction.")
+    if any(name.endswith(".contribution") for name in iras):
+        q["ira_deduction"] = {**{who: {"contribution": iras.get(f"{who}.contribution", "0"),
+                                       **{name: iras.get(f"{who}.{name}") == "1" for name in ("covered_by_plan_at_work", AGE_50)}}
+                                 for who in ("taxpayer", "spouse") if who in q},
+                              "facts": dict.fromkeys(IRA_FACTS, iras.get("facts_true") == "1")}
     rent = part("rentals.")
     rows = [{k.split(".", 2)[2]: v for k, v in rent.items() if k.startswith(f"properties.{n}.")} for n in range(3)]
     if any(set(row) - {"type"} for row in rows):

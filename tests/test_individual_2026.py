@@ -1127,3 +1127,95 @@ def test_the_entry_form_takes_2026_rentals():
     paid = individual_entry.build({**typed, "rentals.made_1099_payments": "1"})["rentals"]
     assert paid["made_1099_payments"] is True and paid["will_file_1099s"] is False
     assert "rentals" not in individual_entry.build({"tax_year": "2026"})
+
+
+IRA_FACTS = {"traditional_ira_paid_by_april_15_2027": True, "no_roth_ira_contribution": True}
+
+
+def ira(amount, covered=False, older=False):
+    return {"contribution": amount, "covered_by_plan_at_work": covered, "age_50_by_end_of_2026": older}
+
+
+def investor(wages="60000", *people, **change):
+    """60,000 of wages and the whole 7,500 in an IRA."""
+    people = people or (ira("7500"),)
+    q = wage(wages)
+    if len(people) == 2:
+        q = to_2026(joint())
+        q["income"] = {"wages": wages, "medicare_wages": wages}
+    q["ira_deduction"] = {**dict(zip(("taxpayer", "spouse"), people)), "facts": dict(IRA_FACTS), **change}
+    return q
+
+
+def test_the_2026_ira_deduction():
+    """52,500 - 16,100 = 36,400: 1,240 + 12% x (36,425 - 12,400) = 4,123."""
+    assert amounts(investor(), "10", "11a", "15", "16") == [7500, 52500, 36400, 4123]
+    assert amounts(investor("60000", ira("8600", older=True)), "10") == [8600]
+
+
+@pytest.mark.parametrize("wages, people, most", [
+    ("81000", [ira("7500", True)], 7500),
+    ("86000", [ira("3750", True)], 3750),            # half way from 81,000 to 91,000
+    ("86010", [ira("3750", True)], 3750),            # 3,757.50 of reduction rounds down to 3,750
+    ("86020", [ira("3740", True)], 3740),
+    ("90900", [ira("200", True)], 200),              # never less than 200 until it is zero
+    ("139000", [ira("3750", True), ira("7500")], 3750),
+    ("139000", [ira("4300", True, True), ira("7500")], 4300),
+    ("247000", [ira("0", True), ira("3750")], 3750),
+])
+def test_the_2026_ira_deduction_shrinks_with_a_plan_at_work(wages, people, most):
+    q = investor(str(min(int(wages), 150000)), *people)
+    more = str(int(wages) - int(q["income"]["wages"]))
+    q["income"].update(pensions=more, pensions_taxable=more)
+    assert f._compute(q)[3]["income"]["ira_deduction"] == -sum(Decimal(p["contribution"]) for p in people)
+    who = min((w for w in ("taxpayer", "spouse") if w in q["ira_deduction"]), key=lambda w: Decimal(q["ira_deduction"][w]["contribution"]) != most)
+    q["ira_deduction"][who]["contribution"] = str(most + 10)
+    with pytest.raises(ValueError, match="8606"):
+        f.compute(q)
+
+
+@pytest.mark.parametrize("make, why", [
+    (lambda: investor("60000", ira("7501")), "7,500.00"),
+    (lambda: investor("91000", ira("1", True)), "0.00"),
+    (lambda: investor("60000", ira("0")), "no contribution"),
+    (lambda: investor("60000", ira("100"), ira("100"), taxpayer=ira("x")), "contribution"),
+    (lambda: investor("15000", ira("7500"), ira("7500", older=True)), "590-A"),
+    (lambda: investor("60000", facts={**IRA_FACTS, "no_roth_ira_contribution": False}), "no_roth_ira_contribution"),
+    (lambda: {**investor("5000"), "decline_earned_income_credit": True}, "earned income"),
+])
+def test_a_2026_ira_deduction_it_cannot_figure_is_refused(make, why):
+    with pytest.raises(ValueError, match=why):
+        f.compute(make())
+
+
+def test_a_2026_ira_deduction_counts_rent_and_lowers_taxable_social_security():
+    q = investor("80000", ira("7500", True))
+    q["rentals"] = landlord()["rentals"]                 # 4,000 more brings it to 84,000
+    with pytest.raises(ValueError, match="5,250.00"):
+        f.compute(q)
+    q = wage("10000", "0")
+    q.update(decline_earned_income_credit=True)
+    q["income"].update(pensions="10000", pensions_taxable="10000", social_security="20000")
+    before = amounts(q, "6b")[0]                         # half of 20,000 and 20,000 is 5,000 over 25,000
+    q["ira_deduction"] = {"taxpayer": ira("2000"), "facts": dict(IRA_FACTS)}
+    assert (before, amounts(q, "6b")[0]) == (2500, 1500)
+    q["ira_deduction"]["taxpayer"]["covered_by_plan_at_work"] = True
+    with pytest.raises(ValueError, match="590-A"):
+        f.compute(q)
+
+
+def test_the_2026_age_answers_must_agree():
+    q = investor()
+    q["taxpayer"]["born_before_1962"] = q["confirm"]["age_65_or_blind"] = True
+    with pytest.raises(ValueError, match="age_50_by_end_of_2026"):
+        f.compute(q)
+
+
+def test_the_entry_form_takes_a_2026_ira_deduction():
+    from taxora import individual_entry
+    typed = {"tax_year": "2026", "filing_status": "mfj", "ira_deduction.taxpayer.contribution": "3750", "ira_deduction.taxpayer.covered_by_plan_at_work": "1",
+             "ira_deduction.spouse.age_50_by_end_of_2026": "1", "ira_deduction.facts_true": "1"}
+    assert set(typed) <= {name for _title, fields in individual_entry.SECTIONS for name, *_ in fields}
+    got = individual_entry.build(typed)["ira_deduction"]
+    assert got == investor("139000", ira("3750", True), ira("0", older=True))["ira_deduction"]
+    assert "ira_deduction" not in individual_entry.build({"tax_year": "2026"})

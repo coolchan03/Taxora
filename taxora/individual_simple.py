@@ -29,6 +29,7 @@ from . import individual_additional_2026
 from . import individual_education
 from . import individual_filing_savings
 from . import individual_high_income
+from . import individual_ira_2026
 from . import individual_other_income
 from . import individual_rental_2026
 from . import individual_simple_business as individual_business
@@ -81,7 +82,7 @@ INCOME = ("wages", "medicare_wages", "interest", "dividends", "qualified_dividen
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("rentals", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = ("rentals", "ira_deduction", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -262,9 +263,10 @@ def _checked(q):
     income["educator"] = -(min(adjust["educator_expenses"], limit) + min(adjust["spouse_educator_expenses"], limit))
     income["hsa_income"], income["hsa_deduction"] = individual_filing_savings.hsa_income(q), -individual_filing_savings.hsa_deduction(q)
     # Form 8582 line 6 leaves out half of self-employment tax, social security and the student loan deduction.
-    income["rental"] = Decimal(0)
+    income["rental"] = income["ira_deduction"] = Decimal(0)
     income["rent"] = individual_rental_2026.figure(q, sum(income[k] for k in TAXABLE) + half)
     income["rental"] = income["rent"]["net"] if income["rent"] else Decimal(0)
+    income["ira_deduction"] = -individual_ira_2026.figure(q, sum(income[k] for k in TAXABLE), income["wages"], income["business"])
     if adjust["student_loan_interest"] and q["filing_status"] == "mfs":
         raise _no("The student loan interest deduction is not allowed on a separate return.",
                   "Remove student_loan_interest.")
@@ -377,7 +379,7 @@ def _only_2026(q):
         raise _no("The 2026 Form 1040 asks: give citizen_or_work_authorized true or false for each filer.")
 
 
-TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental")
+TAXABLE = ("wages", "interest", "dividends", "pensions_taxable", "ira_taxable", "unemployment", "capital", "business", "educator", "hsa_income", "hsa_deduction", "other", "penalty", "rental", "ira_deduction")
 
 
 def _social_security(status, income):
@@ -444,7 +446,7 @@ def _schedule1(income):
     """The entered Schedule 1 amounts, or None."""
     part1 = {line: f"{value:.2f}" for line, value in (("7", income["unemployment"]), ("8f", income["hsa_income"]), ("5", income["rental"]), *income["other_lines"].items())
              if value}
-    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("18", -income["penalty"]), ("21", income["student_loan"]))
+    part2 = {line: f"{value:.2f}" for line, value in (("11", -income["educator"]), ("13", -income["hsa_deduction"]), ("18", -income["penalty"]), ("20", -income["ira_deduction"]), ("21", income["student_loan"]))
              if value}
     out = {**({"part1": part1} if part1 else {}), **({"part2": part2} if part2 else {})}
     return out or None

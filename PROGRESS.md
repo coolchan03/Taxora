@@ -1,5 +1,11 @@
 # Taxora progress
 
+## 2027-01-02: traditional IRA contributions on a mailed 2026 Form 1040
+
+- **`individual_ira_2026`** fills Schedule 1 line 20, with the 2026 limits from IRS Notice 2025-67 (read as a stored web copy). Hand
+  checks: 7,500 on 60,000 of wages makes the tax 4,123; with a plan at work, 86,000 of income allows 3,750.
+- **Checked:** Form 1040 page 1, Schedule 1 page 2 and the phone screen were looked at.
+
 ## 2027-01-02: rental property on a mailed 2026 Form 1040
 
 - **`individual_rental_2026`** adds up to three properties on Schedule E, with Form 8582 when the loss has to be limited. Hand checks:
