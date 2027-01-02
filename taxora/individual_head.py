@@ -27,13 +27,13 @@ NAME_WIDTH = 210  # points, the child's name below the head of household box
 
 def check(q):
     """Refuse released children or a head of household answer that does not fit. Runs after the dependents are checked."""
-    released = _released(q)
+    given = released(q)
     head = q["filing_status"] == "hoh"
     if "home_person" in q:
         if not head:
             raise _no("home_person is only for a head of household.", "Remove home_person, or correct the filing status.")
         _home_person(q)
-    elif head and not released and not _child_at_home(q):
+    elif head and not given and not _child_at_home(q):
         raise _no("Head of household needs a qualifying child who lived with the filer, a parent, or another close relative.",
                   "List the child, give released_children for a child the other parent claims, or home_person for a parent or relative.")
 
@@ -42,7 +42,12 @@ def _child_at_home(q):
     return any(p["qualifying_child"] and p["lived_with_you"] for p in q.get("dependents", []))
 
 
-def _released(q):
+def facts(year):
+    return tuple(name.replace("2025", str(year)) for name in TRUE)
+
+
+def released(q, year=2025):
+    """The released children, checked for the year."""
     if "released_children" not in q:
         return []
     rows = q["released_children"]
@@ -51,11 +56,11 @@ def _released(q):
     problems = []
     for n, row in enumerate(rows, 1):
         where = f"released child {n}"
-        if type(row) is not dict or set(row) != RELEASED:
-            raise _no(f"{where} needs exactly: " + ", ".join(sorted(RELEASED)) + ".")
+        if type(row) is not dict or set(row) != (RELEASED - set(TRUE)) | set(facts(year)):
+            raise _no(f"{where} needs exactly: " + ", ".join(sorted((RELEASED - set(TRUE)) | set(facts(year)))) + ".")
         if any(type(row[name]) is not bool for name in ANSWERS):
             raise _no(f"{where}: answer true or false for " + ", ".join(ANSWERS) + ".")
-        wrong = [name for name in TRUE if row[name] is not True]
+        wrong = [name for name in facts(year) if row[name] is not True]
         if wrong:
             raise _no(f"{where} needs these true: " + ", ".join(wrong) + ".", "Otherwise remove the child from this list.")
         text = {key: row[key] for key in TEXT}
@@ -67,8 +72,8 @@ def _released(q):
                       "Form 8332 is only for the filer's own child.")
         months = row["months_lived_with_you"]
         if type(months) is not int or not 7 <= months <= 12:
-            raise _no(f"{where}: months_lived_with_you must be 7 to 12.", "Enter 7 for just over half the year, 12 for a child born in 2025.")
-        age = _age(row["birth_date"])
+            raise _no(f"{where}: months_lived_with_you must be 7 to 12.", f"Enter 7 for just over half the year, 12 for a child born in {year}.")
+        age = _age(row["birth_date"], year)
         if age >= 19 and not (row["student"] and age < 24) and not row["disabled"]:
             raise _no(f"{where} must be under 19, a full-time student under 24, or permanently and totally disabled.")
         problems += [f"{where} {p}" for p in mail_problems(None, text)]

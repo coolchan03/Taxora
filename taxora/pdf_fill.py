@@ -85,6 +85,7 @@ def fill_form(form, year, template, values, *, allow_unreviewed=False):
         ruled = {name: text for name, text in fields.items() if isinstance(text, Rows)}
         _draw_rows(writer, page, ruled)
         fields = {name: text for name, text in fields.items() if name not in ruled}
+        _fit_lengths(page, page_no, fields, form)
         writer.update_page_form_field_values(page, {k: v for k, v in fields.items() if v != ""},
                                              auto_regenerate=False, flatten=True)
         page[NameObject("/Annots")] = ArrayObject(
@@ -103,6 +104,21 @@ def _qualified(widget):
             parts.append(str(node["/T"]))
         node = node.get("/Parent")
     return ".".join(reversed(parts))
+
+
+def _fit_lengths(page, page_no, fields, form):
+    """Drop the dashes of a number whose box holds only its digits. Refuse other text that would be cut off."""
+    for annot in page.get("/Annots", []):
+        widget = annot.get_object()
+        name = _qualified(widget)
+        text, most = fields.get(name), widget.get("/MaxLen", widget.get("/Parent", {}).get("/MaxLen"))
+        if not text or not most or len(text) <= most:
+            continue
+        digits = text.replace("-", "").replace(" ", "")
+        if len(digits) > most or not digits.isdigit():
+            raise guided("Form " + str(form), f"Page {page_no}", f"A box on page {page_no} holds {most} characters, and {len(text)} were given.",
+                         "Shorten the entry.")
+        fields[name] = digits
 
 
 def _draw_rows(writer, page, texts, size=9):

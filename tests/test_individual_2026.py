@@ -1828,3 +1828,140 @@ def test_the_entry_form_takes_2026_rollovers_and_foreign_accounts():
         assert got[name] == mover()[name]
     assert got["foreign_accounts"] == account_holder(wage())["foreign_accounts"] and got["confirm"]["foreign_accounts"] is True
     assert "foreign_accounts" not in individual_entry.build({"tax_year": "2026", "none_apply": "1"})
+
+
+def survivor(**change):
+    from taxora.individual_status import SURVIVOR_FACTS_2026
+    q = with_dependents(single(), child(1, born="2018-05-01"), wages="90000", withheld="9000")
+    q.update(filing_status="qss", surviving_spouse=dict.fromkeys(SURVIVOR_FACTS_2026, True), **change)
+    return to_2026(q)
+
+
+def test_a_2026_surviving_spouse_uses_the_joint_figures():
+    # 90,000 less 32,200 is 57,800. The joint tax on the 57,800 to 57,850 row: 2,480 + 12% of (57,825 - 24,800) = 6,443.
+    assert amounts(survivor(), "12e", "15", "16", "19") == [32200, 57800, 6443, 2200]
+    old = survivor()
+    old["taxpayer"]["born_before_1962"] = old["confirm"]["age_65_or_blind"] = True
+    assert amounts(old, "12e") == [33850]                 # 1,650, not the 2,050 of an unmarried filer
+
+
+def test_a_2026_surviving_spouse_deducts_an_ira_contribution_up_to_the_joint_limit():
+    from taxora.individual_ira_2026 import AGE_50, FACTS
+    q = survivor(ira_deduction={"taxpayer": {"contribution": "7500", "covered_by_plan_at_work": True, AGE_50: False},
+                                "facts": dict.fromkeys(FACTS, True)})
+    assert amounts(q, "10") == [7500]                     # a single filer's would have ended at 91,000
+
+
+def test_a_2026_surviving_spouse_needs_the_facts_and_a_child_at_home():
+    from test_individual_dependents import child as kid
+    bad = survivor()
+    bad["surviving_spouse"]["paid_over_half_of_home_costs"] = False
+    gone, foster, none, stray, old = (survivor() for _ in range(5))
+    gone["dependents"][0].update(lived_with_you_over_half_year=False, lived_in_us=False)
+    foster["dependents"] = [kid(1, relationship="Foster child")]
+    del none["surviving_spouse"]
+    stray["filing_status"] = "single"
+    for q, word in ((bad, "paid_over_half"), (gone, "child"), (foster, "child"), (none, "surviving_spouse"), (stray, "surviving_spouse")):
+        with pytest.raises(DiagnosticError, match=word):
+            f.compute(q)
+    del old["tax_year"], old["citizen_or_work_authorized"], old["surviving_spouse"]
+    with pytest.raises(DiagnosticError, match="filing_status"):
+        f.compute(old)
+
+
+def released(**change):
+    return {"first": "Kim", "last": "Sample", "ssn": "000-00-0177", "relationship": "Daughter", "birth_date": "2015-03-02",
+            "unmarried": True, "lived_with_you_in_us_over_half_of_2026": True, "form_8332_signed_for_2026": True, "student": False,
+            "disabled": False, "ssn_valid_for_work": True, "months_lived_with_you": 9, **change}
+
+
+def releasing(**change):
+    q = wage("70000")
+    q.update(filing_status="hoh", paid_over_half_cost_of_home=True, released_children=[released(**change)])
+    return q
+
+
+def test_a_2026_child_the_other_parent_claims_still_gives_head_of_household():
+    assert amounts(releasing(), "12e", "19") == [24150, 0]
+    low = releasing()
+    low["income"].update(wages="40000", medicare_wages="40000")     # over the limit without a child, under it with one
+    with pytest.raises(DiagnosticError, match="earned income credit"):
+        f.compute(low)
+
+
+@pytest.mark.parametrize("change, word", [({"form_8332_signed_for_2026": False}, "8332"), ({"months_lived_with_you": 5}, "months"),
+                                          ({"birth_date": "2001-01-01"}, "under 19"), ({"ssn": "000-00-0001"}, "same")])
+def test_2026_released_children_it_cannot_take(change, word):
+    with pytest.raises(DiagnosticError, match=word):
+        f.compute(releasing(**change))
+
+
+def test_a_2026_child_released_to_the_filer_gets_the_child_credit():
+    q = to_2026(with_dependents(single(), child(1, born="2018-05-01", lived_with_you_over_half_year=False, lived_in_us=False), wages="60000"))
+    assert amounts(q, "19") == [500]
+    q["dependents"][0]["form_8332"] = True
+    assert amounts(q, "19") == [2200]
+    q["dependents"][0].update(lived_with_you_over_half_year=True)
+    with pytest.raises(DiagnosticError, match="form_8332"):
+        f.compute(q)
+
+
+def test_the_2025_home_energy_credit_carries_into_2026():
+    q = wage()                                             # 50,000 of wages, tax 3,823
+    q["energy_credit_from_2025"] = "1500"
+    assert amounts(q, "20", "22") == [1500, 2323]
+    q["energy_credit_from_2025"] = "5000"
+    assert amounts(q, "20", "22") == [3823, 0]
+    q["energy_credit_from_2025"] = "0"
+    with pytest.raises(DiagnosticError, match="energy_credit_from_2025"):
+        f.compute(q)
+
+
+def test_2026_home_energy_credit_comes_after_the_child_credit():
+    q = family()
+    tax = amounts(q, "18")[0]
+    q["energy_credit_from_2025"] = str(tax - 2200)
+    assert amounts(q, "19", "20", "22") == [2200, tax - 2200, 0]
+    q["energy_credit_from_2025"] = str(tax - 2199)         # the order then matters, and the 2026 worksheet isn't out
+    with pytest.raises(DiagnosticError, match="worksheet"):
+        f.compute(q)
+
+
+@needs_2026
+def test_the_2026_copy_prints_these_statuses_and_form_5695():
+    q = survivor()
+    q["energy_credit_from_2025"] = "1000"
+    text = "".join(p.extract_text() for p in copy_of(q).pages)
+    assert "Form 5695 (2026)" in text and "1,000" in text
+    assert first_page(q)[1, "cb12"] == "X" and (1, "w29") not in first_page(q)
+    assert first_page(releasing())[1, "w29"] == "Kim Sample"
+
+
+def test_the_entry_form_takes_2026_survivors_released_children_and_energy():
+    from taxora import individual_entry as e
+    from test_individual_entry import SINGLE
+    base = dict(SINGLE, **{"tax_year": "2026", "taxpayer_citizen": "yes", "income.wages": "90000", "income.medicare_wages": "90000"})
+    kid = {"first": "Kid", "last": "Sample", "ssn": "000-00-0101", "relationship": "Daughter", "birth_date": "2018-05-01",
+           "lived_with_you_over_half_year": "1", "lived_in_us": "1", "us_citizen_or_resident": "1", "meets_dependent_tests": "1"}
+    q = e.build({**base, "filing_status": "qss", "surviving_spouse.facts_true": "1", "energy_credit_from_2025": "800",
+                 **{f"dependents.0.{k}": v for k, v in kid.items()}})
+    assert amounts(q, "12e", "19", "20") == [32200, 2200, 800]
+    row = {"first": "Kim", "last": "Sample", "ssn": "000-00-0177", "relationship": "Daughter", "birth_date": "2015-03-02",
+           "months_lived_with_you": "9", "ssn_valid_for_work": "1", "facts_true": "1"}
+    q = e.build({**base, "filing_status": "hoh", "paid_over_half_cost_of_home": "1", **{f"released_children.0.{k}": v for k, v in row.items()}})
+    assert amounts(q, "12e") == [24150]
+
+
+@needs_2026
+def test_a_2026_form_with_a_nine_digit_box_keeps_the_whole_ssn():
+    q = wage()
+    q["energy_credit_from_2025"] = "1000"
+    text = "".join(copy_of(q).pages[-1].extract_text().split())
+    assert "Form56952026" in text and "000000001" in text
+
+
+@needs_2026
+def test_text_too_long_for_its_box_is_refused_not_cut():
+    from taxora import pdf_fill, print_2026
+    with pytest.raises(Exception, match="holds 9 characters"):
+        pdf_fill.fill_form("5695", 2026, templates() / print_2026.PRINT_FORMS_2026["5695"], {(1, "w_ssn"): "000-00-0001234"})

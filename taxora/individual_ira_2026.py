@@ -67,7 +67,7 @@ def figure(q, income, wages, earned_business):
     for who in filers:
         phase = None
         if covered[who]:
-            phase = COVERED_JOINT if len(filers) == 2 else SINGLE
+            phase = COVERED_JOINT if len(filers) == 2 or q["filing_status"] == "qss" else SINGLE
         elif any(covered.values()):
             phase = SPOUSE_COVERED
         allowed = _allowed(limits[who], phase, income)

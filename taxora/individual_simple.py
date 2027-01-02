@@ -29,6 +29,8 @@ from . import individual_additional_2026
 from . import individual_early
 from . import individual_education
 from . import individual_filing_savings
+from . import individual_head
+from . import individual_home_energy
 from . import individual_high_income
 from . import individual_ira_2026
 from . import individual_ira_basis
@@ -38,6 +40,7 @@ from . import individual_rental_2026
 from . import individual_rollovers
 from . import individual_schedules
 from . import individual_simple_business as individual_business
+from . import individual_status
 from .corporate_filing import _stamped_page, mail_problems
 from .diagnostics import refuse
 from .eic_2025 import LIMIT
@@ -53,6 +56,7 @@ from .social_security_taxable import taxable_benefits
 from .text_fit import ssn_problems, too_wide
 
 STANDARD_DEDUCTION = {"single": "15750", "mfj": "31500", "hoh": "23625", "mfs": "15750"}
+# Qualifying surviving spouse is taken only for 2026 here; `individual_filing` takes it for 2025.
 STATUS_BOX = {"single": "cb8", "mfj": "cb10", "hoh": "cb9", "mfs": "cb12"}
 # Each must be answered False; True means the return needs something this printer does not do.
 CONFIRM_NOT = ("age_65_or_blind", "claimed_as_dependent", "has_dependents", "itemizes", "foreign_accounts",
@@ -65,6 +69,7 @@ SCHEDULE_B_LIMIT = Decimal("1500")
 # filer may be owed a credit that is not figured here.
 CHILD_RELATIONS = ("Son", "Daughter", "Stepchild", "Foster child", "Brother", "Sister", "Stepsibling",
                    "Half sibling", "Grandchild", "Niece", "Nephew")
+OWN_CHILD = ("Son", "Daughter", "Stepchild")
 RELATIONS = CHILD_RELATIONS + ("Parent", "Grandparent", "Aunt", "Uncle")
 DEPENDENT = ("first", "last", "ssn", "relationship", "birth_date", "lived_with_you_over_half_year", "lived_in_us",
              "full_time_student", "disabled", "us_citizen_or_resident", "meets_dependent_tests")
@@ -89,7 +94,7 @@ INCOME_2026 = ("section_199a_dividends", "reit_ptp_loss_from_2025", "k1_short_te
 SALES = (("1a", "short_term", (1, "w3"), (1, "w4"), (1, "w6")),
          ("8a", "long_term", (1, "w19"), (1, "w20"), (1, "w22")))
 PAYMENTS = ("w2_withholding", "form1099_withholding", "estimated_payments")
-DETAILS_2026 = ("rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
+DETAILS_2026 = ("surviving_spouse", "released_children", "energy_credit_from_2025", "rollovers", "charitable_ira_gifts", "public_safety_premiums", "foreign_accounts", "k1_income", "foreign_tax", "early_withdrawals", "no_early_withdrawals", "rentals", "ira_deduction", "ira_basis", "other_income", "tax_exempt", "direct_deposit", "identity_pins")
 PARTS = {"filing_status", "taxpayer", "spouse", "address", "digital_assets", "confirm", "income", "payments",
          "dependents", "paid_over_half_cost_of_home", "interest_payers", "dividend_payers",
          "earned_income_credit", "itemized",
@@ -171,8 +176,8 @@ def _checked(q):
         raise _no("The return is missing: " + ", ".join(missing) + ".")
     status = q["filing_status"]
     year = _year(q)
-    if not isinstance(status, str) or status not in STANDARD_DEDUCTION:
-        raise _no("filing_status must be single, mfj, mfs or hoh.")
+    if not isinstance(status, str) or status not in YEARS[year]["standard"]:
+        raise _no("filing_status must be single, mfj, mfs" + (", hoh or qss." if year == 2026 else " or hoh."))
     if year == 2026:
         _only_2026(q)
     elif ONLY_2026 & set(q):
@@ -185,12 +190,15 @@ def _checked(q):
     if q.get("lived_apart_last_six_months") and status not in ("mfs", "hoh"):
         raise _no("lived_apart_last_six_months is only for a separate return or a head of household.")
     dependents = _dependents(q)
+    released = individual_head.released(q, year)
+    if year == 2026:
+        individual_status.check_survivor_2026(q)
     if status == "hoh":
         if q.get("paid_over_half_cost_of_home") is not True:
             raise _no("Head of household needs paid_over_half_cost_of_home to be true.")
-        if not any(d["lived_with_you_over_half_year"] or d["relationship"] == "Parent" for d in dependents):
+        if not released and not any(d["lived_with_you_over_half_year"] or d["relationship"] == "Parent" for d in dependents):
             raise _no("Head of household here needs a listed dependent who lived with you over half the year, "
-                      "or a dependent parent.")
+                      "a dependent parent" + (", or a child the other parent claims (released_children)." if year == 2026 else "."))
     confirm = q["confirm"]
     # has_dependents is true exactly when dependents are listed; every other answer is false.
     flagged = _flags(q)
@@ -326,13 +334,14 @@ def _checked(q):
     total = _agi(status, income)
     # The credit needs earned income; without a child it also stops at age 65.
     aged = YEARS[year]["aged"]
-    too_old = not dependents and all(flagged[f"{who} {aged}"] for who in ("taxpayer", "spouse") if who in q)
+    children = len(dependents) + len(released)          # a released child still counts for this credit
+    too_old = not children and all(flagged[f"{who} {aged}"] for who in ("taxpayer", "spouse") if who in q)
     limits = LIMIT_2026 if year == 2026 else LIMIT
     declined = year == 2026 and q.get("decline_earned_income_credit") is True
     # A separate filer gets the credit only when living apart from the spouse with a qualifying child.
-    barred = status == "mfs" and not (dependents and q["mfs"]["lived_apart_all_year"])
+    barred = status == "mfs" and not (children and q["mfs"]["lived_apart_all_year"])
     if (not barred and "earned_income_credit" not in q and (income["wages"] or income["business"] or income["partner"]) and not too_old
-            and not declined and total < limits[status == "mfj"][min(3, len(dependents))]):
+            and not declined and total < limits[status == "mfj"][min(3, children)]):
         if year == 2026:
             raise _no("Income this low may qualify for the earned income credit, which needs the 2026 Schedule 3-A.",
                       "Wait for Schedule 3-A, or set decline_earned_income_credit true to give the credit up.")
@@ -381,8 +390,8 @@ def _payers(q, name, total):
 YEARS = {2025: {"standard": STANDARD_DEDUCTION, "extra": AGE_OR_BLIND, "aged": "born_before_1961",
                 "educator": Decimal(300), "loan_start": {False: Decimal(85000), True: Decimal(170000)}},
          2026: {"standard": {"single": Decimal("16100"), "mfj": Decimal("32200"), "hoh": Decimal("24150"),
-                             "mfs": Decimal("16100")},
-                "extra": {"single": 2050, "hoh": 2050, "mfj": 1650, "mfs": 1650}, "aged": "born_before_1962",
+                             "mfs": Decimal("16100"), "qss": Decimal("32200")},
+                "extra": {"single": 2050, "hoh": 2050, "mfj": 1650, "mfs": 1650, "qss": 1650}, "aged": "born_before_1962",
                 "educator": Decimal(350), "loan_start": {False: Decimal(85000), True: Decimal(175000)}}}
 
 
@@ -573,8 +582,13 @@ def _age(d, year=2025):
     return year - int(d["birth_date"][:4])      # age at the end of the tax year
 
 
+def _is_child(d):
+    """A qualifying child: one who lived with the filer, or whom the other parent released on Form 8332."""
+    return d["relationship"] in CHILD_RELATIONS and (d["lived_with_you_over_half_year"] or d.get("form_8332", False))
+
+
 def _is_ctc(d, year=2025):
-    return (_age(d, year) < 17 and d["relationship"] in CHILD_RELATIONS and d["lived_with_you_over_half_year"]
+    return (_age(d, year) < 17 and _is_child(d)
             and d["us_citizen_or_resident"] and not d["ssn"].startswith("9"))
 
 
@@ -585,10 +599,14 @@ def _dependents(q):
                   "List at most four dependents; more need a statement that is not printed.")
     for n, d in enumerate(given, 1):
         who = f"dependent {n}"
-        if type(d) is not dict or set(d) - {"months_in_home"} != set(DEPENDENT):
+        if type(d) is not dict or set(d) - {"months_in_home", *(("form_8332",) if _year(q) == 2026 else ())} != set(DEPENDENT):
             raise _no(f"{who} needs exactly: " + ", ".join(DEPENDENT) + ".")
         if any(type(d[k]) is not bool for k in YES_NO):
             raise _no(f"{who}: " + ", ".join(YES_NO) + " must be true or false.")
+        if type(d.get("form_8332", False)) is not bool:
+            raise _no(f"{who}: form_8332 must be true or false.")
+        if d.get("form_8332") and (d["lived_with_you_over_half_year"] or d["relationship"] not in OWN_CHILD):
+            raise _no(f"{who}: form_8332 is only for the filer's own child who lived mainly with the other parent.", "Correct the answers about the child.")
         if not d["meets_dependent_tests"]:
             raise _no(f"{who}: confirm the dependency tests with meets_dependent_tests, or remove the person.")
         texts = {k: d[k] for k in ("first", "last", "relationship")}
@@ -642,8 +660,7 @@ def _compute(q):
         kind = lambda ssn: "itin" if ssn.startswith("9") else "valid_ssn"
         children = {"filer_tins": [kind(q[w]["ssn"]) for w in ("taxpayer", "spouse") if w in q],
                     "dependents": [{"age_at_year_end": _age(d, year), "tin": kind(d["ssn"]),
-                                    "qualifying_child": (d["relationship"] in CHILD_RELATIONS
-                                                         and d["lived_with_you_over_half_year"]),
+                                    "qualifying_child": _is_child(d),
                                     "us_citizen_national_or_resident": d["us_citizen_or_resident"]}
                                    for d in dependents],
                     "ss_medicare_withheld": f"{income['ss_medicare_withheld']:.2f}"}
@@ -710,6 +727,15 @@ def _compute(q):
     if saver:
         schedule3["4"] = f"{saver['credit']:.2f}"
         result = form1040_from_data(**given, schedule3=schedule3)
+    energy = None
+    if "energy_credit_from_2025" in q:
+        energy = individual_home_energy.carried_2026(
+            _money(q["energy_credit_from_2025"], "energy_credit_from_2025"),
+            tax - sum(Decimal((result.get("schedule3") or {}).get(line) or "0") for line in ("1", "2", "3", "4")),
+            Decimal(result["form1040"]["19"]), any(_is_ctc(d, year) for d in dependents))
+        if energy["line3"]:
+            schedule3["5a"] = f"{energy['line3']:.2f}"
+            result = form1040_from_data(**given, schedule3=schedule3)
     lines = dict(result["form1040"])
     if income["k1_share"] and (result["trace"].get("qbi") or {}).get("minimum_2026", {}).get("needs_review"):
         raise _no("The minimum business deduction depends on how much of a Schedule K-1's qualified income is from the business its owner "
@@ -755,7 +781,7 @@ def _compute(q):
         schedule1.update({(2, "15"): lines["10"], (2, "26"): lines["10"]})
     extra = {"schedule1": schedule1 or None, "se_tax": se_tax,
              "qbi": result["trace"].get("qbi"), "result": result,
-             "eic": result["trace"].get("eic"), "care": care, "rent": income["rent"], "basis": income["basis"], "untaxed": income["untaxed"], "early": income["early"], "saver": saver, "high": high, "schedule_a": itemized,
+             "eic": result["trace"].get("eic"), "care": care, "energy": energy, "rent": income["rent"], "basis": income["basis"], "untaxed": income["untaxed"], "early": income["early"], "saver": saver, "high": high, "schedule_a": itemized,
              "education": result["trace"]["form8863"] if education else None,
              "schedule_d": result["trace"]["schedule_d"] if capital else None, "income": income}
     return lines, result["trace"].get("schedule8812") if children else None, senior, extra
@@ -915,7 +941,7 @@ def build_pdf(q, template_dir, *, approval=None):
         study = individual_education.pages(q, extra["education"], _names(q)) if extra["education"] else None
         pdf = individual_2026.build(q, lines, extra["result"], kids, schedule_b, sales, senior, income=extra["income"],
                                     names=_names(q), template_dir=template_dir, education=study, care=extra["care"],
-                                    saver=extra["saver"], high=extra["high"], rent=extra["rent"], basis=extra["basis"], early=extra["early"], untaxed=extra["untaxed"])
+                                    saver=extra["saver"], high=extra["high"], rent=extra["rent"], basis=extra["basis"], early=extra["early"], untaxed=extra["untaxed"], energy=extra["energy"])
         return pdf if approval is not None else _stamped(pdf)
     values = _convert("1040", lines, 2025)
     values.update(_header_values(q))

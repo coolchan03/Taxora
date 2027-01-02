@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-02: surviving spouse, Form 8332 and the 2025 home energy credit on a mailed 2026 Form 1040
+
+- A 2026 copy takes the filing status qualifying surviving spouse, children released to or by the other parent (Form 8332), and the home
+  energy credit carried over from 2025 (Form 5695, Schedule 3 line 5a). Hand check: 90,000 of wages less 32,200 is 57,800, and the joint tax is 6,443.
+- **Fix in the shared PDF filler:** Form 5695 cut "000-00-0001" down to "000-00-00", because its box holds nine digits. A number now loses its
+  dashes in such a box, and other text that would be cut off is refused, on every form.
+- **Checked:** Form 1040 page 1 for both statuses, Schedule 3 and Form 5695 were looked at.
+
 ## 2027-01-02: rollovers, IRA gifts and foreign accounts on a mailed 2026 Form 1040
 
 - A 2026 copy takes the three entries of `individual_rollovers` (lines 4c and 5c, with the 2026 limit of $111,000 for gifts) and

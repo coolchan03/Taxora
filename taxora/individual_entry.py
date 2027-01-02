@@ -11,6 +11,7 @@ from taxora.individual_early import EXCEPTIONS, FACTS as EARLY_FACTS
 from taxora.individual_filing_1a import CAR_FACTS
 from taxora.individual_filing_credits import BENEFIT_FACTS, BENEFITS, NO_BENEFITS, named_for
 from taxora.individual_filing_savings import FREE, HSA_AMOUNTS, HSA_FACTS_2026, ONE_HSA, SAVER_FACTS_2026, SHARE
+from taxora.individual_head import ANSWERS as RELEASED_ANSWERS, facts as released_facts
 from taxora.individual_high_income import FACTS as HIGH_INCOME_FACTS
 from taxora.individual_home import DIRECT, FACTS_2026 as HOME_FACTS, INDIRECT, SIMPLE_FACTS
 from taxora.individual_ira_2026 import AGE_50, FACTS as IRA_FACTS
@@ -20,7 +21,8 @@ from taxora.individual_other_income import FACTS as OTHER_FACTS, FOREIGN_TAX_FAC
 from taxora.individual_rental_2026 import FACTS as RENTAL_FACTS
 from taxora.individual_rollovers import ENTRIES as UNTAXED, FACTS as UNTAXED_FACTS
 from taxora.individual_schedules import ACCOUNT_FACTS
-from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, INCOME_2026, RELATIONS
+from taxora.individual_simple import CONFIRM_NOT, DEPENDENT, INCOME, INCOME_2026, OWN_CHILD, RELATIONS
+from taxora.individual_status import SURVIVOR_FACTS_2026
 
 # kind: "text", "bool" (a check box), or a tuple of choices.
 _BUSINESS_EXPENSES = (("8", "Advertising"), ("10", "Commissions and fees"), ("11", "Contract labor"),
@@ -137,15 +139,27 @@ _SHARE = (("kind", "kind of business or trust", tuple(SHARE_KINDS)), ("owner", "
 _SHARE_ONLY = {"guaranteed_payments": "partnership", "self_employment_earnings": "partnership", "distributions": "s_corporation"}
 
 
+_RELEASED = (("first", "First name", "text"), ("last", "Last name", "text"), ("ssn", "Social security number", "text"),
+             ("relationship", "Relationship", OWN_CHILD), ("birth_date", "Birth date (YYYY-MM-DD)", "text"),
+             ("months_lived_with_you", "Months lived with you in 2026, 7 to 12 (12 for a child born in 2026)", "text"),
+             ("student", "Full-time student", "bool"), ("disabled", "Permanently and totally disabled", "bool"),
+             ("ssn_valid_for_work", "The social security number is valid for work", "bool"),
+             ("facts_true", "All of these are true: I signed Form 8332 so the other parent can claim this child for 2026; the child is not married "
+              "and lived with me in the United States for more than half of 2026", "bool"))
+
 SECTIONS = (
     [("Tax year", [("tax_year", "Tax year", ("2025", "2026")),
                    ("taxpayer_citizen", "2026 only: I am a U.S. citizen or authorized to work in the U.S.", ("no", "yes")),
                    ("spouse_citizen", "2026 only: my spouse is a citizen or authorized to work", ("no", "yes")),
                    ("decline_eic", "2026 only: I give up the earned income credit", "bool")]),
-     ("Filing status", [("filing_status", "Filing status", ("single", "mfj", "mfs", "hoh")),
+     ("Filing status", [("filing_status", "Filing status (qss: qualifying surviving spouse, 2026 only)", ("single", "mfj", "mfs", "hoh", "qss")),
                         ("paid_over_half_cost_of_home", "Head of household: I paid over half the cost of the home", "bool"),
                         ("lived_apart_last_six_months", "Separate or head of household: married, and I lived apart from my spouse "
                          "for the last 6 months of the year", "bool")]),
+     ("Qualifying surviving spouse (2026 only)",
+      [("surviving_spouse.facts_true", "All of these are true: my spouse died in 2024 or 2025; I had not remarried by December 31, 2026; we could "
+        "have filed a joint return for the year of death; my child or stepchild, not a foster child, lived with me all year and is listed as a "
+        "dependent; I paid over half the cost of keeping up the home", "bool")]),
      _person("taxpayer", "You"), _person("spouse", "Spouse (joint returns)"),
      ("Married filing separately", [("mfs.spouse_name", "Spouse's full name", "text"),
                                     ("mfs.spouse_ssn", "Spouse's social security number", "text"),
@@ -161,7 +175,11 @@ SECTIONS = (
                                 "bool" if name in _BOOLS else RELATIONS if name == "relationship" else "text")
                                for name in DEPENDENT]
                                + [(f"dependents.{n}.months_in_home", "Months lived with you in the U.S. (for the "
-                                   "earned income credit)", "text")]) for n in range(DEPENDENT_ROWS)]
+                                   "earned income credit)", "text"),
+                                  (f"dependents.{n}.form_8332", "2026 only: my own child, who lived with the other parent, and I have that "
+                                   "parent's signed Form 8332", "bool")]) for n in range(DEPENDENT_ROWS)]
+    + [(f"Child {n + 1} the other parent claims (2026 only)",
+        [(f"released_children.{n}.{name}", label, kind) for name, label, kind in _RELEASED]) for n in range(3)]
     + [("Earned income credit",
         [("claim_eic", "Figure the earned income credit", "bool"),
          ("earned_income_credit.taxpayer_birth_date", "Your birth date (YYYY-MM-DD)", "text"),
@@ -369,6 +387,8 @@ SECTIONS = (
         [("foreign_tax.tax_paid", "Foreign tax paid (1099-DIV box 7 and 1099-INT box 6), up to $300, or $600 on a joint return", "text"),
          ("foreign_tax.facts_true", "All of these are true: every amount is on a Form 1099-DIV or 1099-INT; there is no other foreign income; the "
           "shares were held at least 16 days; the tax was owed to a country the credit allows; it is not deducted on Schedule A", "bool")]),
+       ("Home energy credit from 2025 (2026 only)",
+        [("energy_credit_from_2025", "Credit carried over from your 2025 Form 5695, line 16", "text")]),
        ("Direct deposit and IRS PINs (2026 only)",
         [("direct_deposit.routing_number", "Refund: bank routing number", "text"), ("direct_deposit.account_number", "Refund: account number", "text"),
          ("direct_deposit.account_type", "Refund: kind of account", ("checking", "savings")),
@@ -458,8 +478,25 @@ def build(values):
             months = row.get("months_in_home", "")
             if months:
                 dependents[-1]["months_in_home"] = int(months) if months.isdigit() else months
+            if on(f"dependents.{n}.form_8332"):
+                dependents[-1]["form_8332"] = True
     if dependents:
         q["dependents"] = dependents
+    if q["filing_status"] == "qss":
+        q["surviving_spouse"] = dict.fromkeys(SURVIVOR_FACTS_2026, on("surviving_spouse.facts_true"))
+    released = []
+    for n in range(3):
+        row = part(f"released_children.{n}.")
+        if row:
+            months = row.get("months_lived_with_you", "")
+            released.append({**{name: row.get(name, "") for name in ("first", "last", "ssn", "relationship", "birth_date")},
+                             **{name: row.get(name) == "1" for name in RELEASED_ANSWERS},
+                             **dict.fromkeys(released_facts(2026), row.get("facts_true") == "1"),
+                             "months_lived_with_you": int(months) if months.isdigit() else months})
+    if released:
+        q["released_children"] = released
+    if "energy_credit_from_2025" in given:
+        q["energy_credit_from_2025"] = given["energy_credit_from_2025"]
     for payers in ("interest_payers", "dividend_payers"):
         rows = [[given.get(f"{payers}.{n}.name", ""), given.get(f"{payers}.{n}.amount", "0")]
                 for n in range(PAYER_ROWS) if given.get(f"{payers}.{n}.name")]

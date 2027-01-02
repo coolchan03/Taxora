@@ -278,14 +278,14 @@ def schedule_a_values(q, lines):
     return out
 
 
-def _age(value):
+def _age(value, year=2025):
     try:
         born = date.fromisoformat(value)
     except (TypeError, ValueError):
         raise _no("A dependent's birth_date must be a date as YYYY-MM-DD.") from None
-    if born > YEAR_END or born.year < 1900:
-        raise _no("A dependent's birth_date is not possible for a 2025 return.")
-    return YEAR_END.year - born.year
+    if not 1900 <= born.year <= year:
+        raise _no(f"A dependent's birth_date is not possible for a {year} return.")
+    return year - born.year
 
 
 def check_dependents(q):

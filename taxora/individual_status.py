@@ -15,6 +15,7 @@ SEPARATE_FACTS = ("no_community_property_state_in_2025", "spouse_has_an_ssn")
 SURVIVOR_FACTS = ("spouse_died_in_2023_or_2024", "not_remarried_by_december_31_2025",
                   "could_have_filed_jointly_in_the_year_of_death",
                   "child_or_stepchild_not_foster_lived_with_the_filer_all_year", "paid_over_half_of_home_costs")
+SURVIVOR_FACTS_2026 = ("spouse_died_in_2024_or_2025", "not_remarried_by_december_31_2026", *SURVIVOR_FACTS[2:])
 # The entries a separate return can use. The rest are refused.
 SEPARATE_TAKES = {"dependents", "claims", "interest_payers", "dividend_payers", "foreign_trust", "foreign_accounts", "age_blind", "retirement", "early_withdrawals", "rollovers", "charitable_ira_gifts", "public_safety_premiums",
                   "itemized", "donated_goods", "direct_deposit", "capital_gains", "business", "second_business", "business_deduction", "adjustments", "other_income", "tax_exempt",
@@ -42,6 +43,16 @@ def check(q, optional):
             raise _no("A surviving spouse needs a listed qualifying child who lived with the filer.")
     if status == "mfs":
         _separate(q, optional)
+
+
+def check_survivor_2026(q):
+    """The same for a 2026 copy, whose dependents have a relationship from a list and other answers."""
+    if ("surviving_spouse" in q) != (q["filing_status"] == "qss"):
+        raise _no("Give surviving_spouse exactly when filing_status is qss.")
+    if "surviving_spouse" in q:
+        _facts(q["surviving_spouse"], SURVIVOR_FACTS_2026, "surviving_spouse")
+        if not any(p["relationship"] in ("Son", "Daughter", "Stepchild") and p["lived_with_you_over_half_year"] for p in q.get("dependents", [])):
+            raise _no("A surviving spouse needs a listed child or stepchild, not a foster child, who lived with the filer.")
 
 
 def _separate(q, optional):

@@ -18,6 +18,7 @@ from . import individual_care_2026
 from . import individual_early
 from . import individual_filing_savings as savings
 from . import individual_other_income as misc
+from . import individual_head
 from . import individual_home
 from . import individual_k1_2026 as passthrough
 from . import individual_rental_2026 as rental
@@ -26,7 +27,7 @@ from . import print_2026
 from .form1065_pdf import _append_statements, _statement_lines
 from .pdf_fill import fill_form
 
-STATUS_BOX = {"single": "cb8", "mfj": "cb9", "hoh": "cb11", "mfs": "cb10"}
+STATUS_BOX = {"single": "cb8", "mfj": "cb9", "hoh": "cb11", "mfs": "cb10", "qss": "cb12"}
 PERSON_BOXES = {"taxpayer": (("w14", "first"), ("w15", "last"), ("w16", "ssn")),
                 "spouse": (("w17", "first"), ("w18", "last"), ("w19", "ssn"))}
 ADDRESS_BOXES = (("w20", "street"), ("w21", "apt"), ("w22", "city"), ("w23", "state"), ("w24", "zip"))
@@ -68,6 +69,9 @@ def header(q, dependents, lines=None, untaxed=None):
         out[(1, PERSON_BOXES["spouse"][2][0])] = q["mfs"]["spouse_ssn"].replace("-", "")
     from .individual_simple import apart                       # that module imports this one
     out.update({(1, key): "X" for key, on in zip(("cb45", "cb55"), apart(q)) if on})
+    released = individual_head.children(q)
+    if q["filing_status"] == "hoh" and released and not any(d["lived_with_you_over_half_year"] or d["relationship"] == "Parent" for d, _ in dependents):
+        out[(1, "w29")] = individual_head.name(released[0])
     for key, name in ADDRESS_BOXES:
         if str(q["address"].get(name, "")).strip():
             out[(1, key)] = str(q["address"][name]).strip()
@@ -168,7 +172,7 @@ def _form8959(lines):
 
 
 def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, names, template_dir,
-          education=None, care=None, saver=None, high=None, rent=None, basis=(), early=None, untaxed=None):
+          education=None, care=None, saver=None, high=None, rent=None, basis=(), early=None, untaxed=None, energy=None):
     """The unstamped PDF: Form 1040, then Schedules 1, B, D and 8812 as the return needs them."""
     folder = Path(template_dir)
     data = result["form1040"]
@@ -191,7 +195,7 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("1040s2", {**page, **named}))
     if review._nonzero(data, "20"):
         third = result["schedule3"]
-        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("1", "2", "3", "4", "8") if Decimal(third.get(n) or "0")}}))
+        parts.append(("1040s3", {**named, **{(1, n): f"{Decimal(third[n]):.2f}" for n in ("1", "2", "3", "4", "5a", "8") if Decimal(third.get(n) or "0")}}))
     if schedule_b:
         parts.append(("1040sb", schedule_b))
     if income["schedule_c"]:
@@ -231,6 +235,8 @@ def build(q, lines, result, dependents, schedule_b, sales, senior, *, income, na
         parts.append(("8995", _form8995(q, result["trace"]["qbi"], names, share)))
     if high:
         parts.append(("8959", {**_form8959(high), **named}))
+    if energy:
+        parts.append(("5695", {**{(1, line): f"{energy['line' + line]:.2f}" for line in "1234"}, **named}))
     if income["home"]:
         person = q[q["business"]["who"]]
         parts.append(("8829", {**individual_home.form_8829_2026(income["home"]), (1, "w_name"): f"{person['first']} {person['last']}",

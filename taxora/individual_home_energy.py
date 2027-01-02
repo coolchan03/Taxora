@@ -12,7 +12,7 @@ statement.
 import re
 from decimal import Decimal
 
-from .form5695_residential_energy import clean_energy, home_improvement
+from .form5695_residential_energy import carryforward_2026, clean_energy, home_improvement
 from .individual_schedules import _no, _whole_amount, header
 from .text_fit import too_wide
 
@@ -108,6 +108,22 @@ def clean(home, tax, earlier_credits, child_credit):
     done = clean_energy(**{name: given[name] for name in CLEAN if name != "battery"}, battery_costs=given["battery"],
                         battery_kwh_at_least_3=True, carryforward_2024=given["carryforward_2024"], limit_line14=f"{limit:.2f}")
     return {**done, "line14": limit}
+
+
+def carried_2026(carried, room, child_credit, worksheet):
+    """Form 5695 (2026) lines 1 to 4: the credit carried over from the 2025 Form 5695, line 16.
+
+    `room` is the tax less Schedule 3 lines 1 to 4, and `worksheet` is whether the child tax credit is on the return. Code
+    section 25D(c) limits the credit to the tax the other credits leave. The 2026 worksheet wasn't posted on 2027-01-02, so
+    a return where the order of this credit and the child tax credit matters is refused.
+    """
+    if not carried:
+        raise _no("energy_credit_from_2025 is zero.", "Enter line 16 of the 2025 Form 5695, or remove energy_credit_from_2025.")
+    left = max(room - child_credit, ZERO)
+    if worksheet and carried > left:
+        raise _no("With the child tax credit, the 2025 home energy credit that is left needs a 2026 worksheet the IRS hasn't posted.",
+                  "Wait for the 2026 Form 5695 instructions.")
+    return carryforward_2026(carryforward_from_2025=f"{carried:.2f}", limit_line2=f"{left:.2f}", reviewed=True)
 
 
 def print_values(q, home, better, green):

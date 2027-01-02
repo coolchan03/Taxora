@@ -167,14 +167,14 @@ Put `"tax_year": 2026` and `"citizen_or_work_authorized": {"taxpayer": true}` (a
 in the return file, or pick 2026 on the fill-in form. Amounts use the 2026 standard deduction, child tax credit and
 the Publication 1040 (2026) tax table, on the official 2026 forms.
 
-Covered: single, joint, separate and head of household; wages, interest, dividends (Schedule B), pensions, IRA
+Covered: single, joint, separate, head of household and qualifying surviving spouse; wages, interest, dividends (Schedule B), pensions, IRA
 distributions, Social Security, unemployment, educator expenses and student loan interest (Schedule 1), one self-employment
 business with a profit or a loss (Schedules C, SE and 2, Form 8995), stock sales with reported basis (Schedule D);
 standard deduction, including age 65 and the senior deduction (Schedule 1-A); up to ten dependents (the fifth and later ones print on a statement page, and the fill-in form takes eight) with the child
 tax credit that reduces tax (Schedule 8812); the child and dependent care credit (Form 2441); the
 retirement savings credit (Form 8880); W-2 tips, W-2 overtime and car loan interest (Schedule 1-A);
 health savings accounts (Form 8889) within the limit; a home office by the simplified method or actual costs (Form 8829); the owner's SEP contribution and health insurance;
-high Medicare wages (Form 8959); up to three rental properties (Schedule E, Form 8582); traditional IRA contributions, and Roth conversions (Form 8606); early withdrawals (Form 5329); income on up to four Schedules K-1 from partnerships and S corporations and two from estates and trusts (Schedule E, Schedule SE, Form 7203); section 199A dividends (Form 8995); foreign tax up to $300, or $600 on a joint return (Schedule 3); a capital loss carried over from 2025 (Schedule D); rollovers, IRA gifts to charity and public safety officers' premiums (Form 1040 lines 4c and 5c); foreign accounts (Schedule B Part III). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
+high Medicare wages (Form 8959); up to three rental properties (Schedule E, Form 8582); traditional IRA contributions, and Roth conversions (Form 8606); early withdrawals (Form 5329); income on up to four Schedules K-1 from partnerships and S corporations and two from estates and trusts (Schedule E, Schedule SE, Form 7203); section 199A dividends (Form 8995); foreign tax up to $300, or $600 on a joint return (Schedule 3); a capital loss carried over from 2025 (Schedule D); rollovers, IRA gifts to charity and public safety officers' premiums (Form 1040 lines 4c and 5c); foreign accounts (Schedule B Part III); a home energy credit carried over from 2025 (Form 5695). Income can be up to $250,000 on a joint return, $125,000 on a separate one and $200,000 on others.
 Use `born_before_1962` in place of `born_before_1961`.
 
 `child_care` holds one to three `providers` (`name`, `street`, `city`, `state`, `zip`, `tin`, `amount`, and `apt` if any), one to
@@ -205,6 +205,14 @@ and the totals are in `income`.
 
 On a 2026 file, `other_income` (without `unemployment`, which goes in `income`), `tax_exempt`, `direct_deposit` and `identity_pins` have the
 same shape as in 2025, and `adjustments` can hold `early_withdrawal_penalty`.
+
+On a 2026 file, the filing status `qss` needs `surviving_spouse`, with the facts of 2025 moved on by one year, and a listed `Son`, `Daughter` or
+`Stepchild` who lived with the filer. `released_children` has the same shape as in 2025, with
+`lived_with_you_in_us_over_half_of_2026` and `form_8332_signed_for_2026`. A dependent can have `form_8332` true when the other parent, with whom
+the child lived, signed that form; attach it to the return.
+
+On a 2026 file, `energy_credit_from_2025` is the amount on line 16 of the 2025 Form 5695. With the child tax credit on the return, it is
+refused when the tax has no room for both, because the 2026 worksheet that settles the order is not posted.
 
 On a 2026 file, `child_care` can hold `benefits`, as in 2025, with the years in its names moved on by one, such as
 `forfeited_or_carried_to_2027`. Benefits that are taxable are refused.
