@@ -274,29 +274,6 @@ def _loss_page(trace):
     return text_page(body)
 
 
-# Line order of the final 2026 Form 8995 (Created 5/1/26), read on irs.gov on 2027-01-01; no hash-pinned copy is on hand.
-QBI_LABELS = {
-    2: "Total qualified business income or loss", 3: "Qualified business loss carried from last year",
-    4: "Lines 2 and 3, not less than zero", 5: "20% of line 4", 6: "REIT dividends and PTP income or loss",
-    7: "REIT and PTP loss carried from last year", 8: "Lines 6 and 7, not less than zero", 9: "20% of line 8",
-    10: "Lines 5 and 9", 11: "Taxable income before this deduction", 12: "Net capital gain plus qualified dividends",
-    13: "Line 11 less line 12, not less than zero", 14: "20% of line 13", 15: "Smaller of line 10 or line 14",
-    16: "Minimum deduction for active qualified business income",
-    17: "Qualified business income deduction, to Form 1040 line 13a", 18: "Business loss carried to next year",
-    19: "REIT and PTP loss carried to next year"}
-
-
-def _qbi_page(trace):
-    values = {str(k): v for k, v in trace["qbi"]["line_candidates"].items()}
-    body = ["2026 FORM 8995 LINES - NOT FOR FILING",
-            "Worksheet for the simplified qualified business income deduction.",
-            "Copy these lines to the official 2026 Form 8995 and list each business on line 1.", ""]
-    for line, label in QBI_LABELS.items():
-        value = values.get(str(line))
-        body.append(f"{line}. {label}    " + (f"{money(value):,.2f}" if value is not None else "review needed"))
-    return text_page(body)
-
-
 def not_printed(result, data, printed=()):
     """Forms the result relies on that this build does not print."""
     trace, names = result["trace"], []
@@ -313,7 +290,7 @@ def not_printed(result, data, printed=()):
     if "form8863" in trace:
         names.append("Form 8863 Part III student information" if "8863" in printed else "Form 8863")
     if _nonzero(data, "13a"):
-        names.append("Form 8995")
+        names.append("Form 8995-A" if trace.get("qbi", {}).get("form") == "8995-A" else "Form 8995")
     if _nonzero(data, "13b"):
         names.append("Schedule 1-A (Form 1040)")
     if money(data.get("2b", "0")) > money("1500") or money(data.get("3b", "0")) > money("1500"):
@@ -351,11 +328,8 @@ def not_printed(result, data, printed=()):
     return [name for name in names if name not in here]
 
 
-def _why(name, folder, sheets=()):
+def _why(name, folder):
     """Why a needed form is not in the set."""
-    if name in sheets:
-        return ("the 2026 form is final on irs.gov but is not in this copy's reference folder; its lines are on the "
-                "worksheet at the end of this set")
     if name.startswith("Form 8863 Part III"):
         return "the student names, schools and answers are not in the result"
     form = next((key for key in print_2026.PRINT_FORMS_2026 if attached.title(key) == name), None)
@@ -412,6 +386,10 @@ def _cross_checks(result, data):
     adoption = trace.get("form8839")
     if adoption and "line13" in adoption and money(str(adoption["line13"])) != money(data.get("30", "0")):
         out.append(f"Form 8839 line 13 is {adoption['line13']:.2f}, but Form 1040 line 30 is {data.get('30', '0')}.")
+    qbi = trace.get("qbi", {})
+    if qbi.get("form") == "8995" and "16" not in qbi["line_candidates"]:
+        out.append("Form 8995 line 16 is blank. Say whether the owner materially participates in each "
+                   "business, and how much of last year's loss came from one.")
     if "schedule_se" not in trace:
         profit = money(trace.get("schedule_c", {}).get("line31", "0"))
         farm = (trace.get("schedule_f") or {}).get("lines", {}).get("34", "0")
@@ -428,6 +406,8 @@ def _identity(form, names, given, joint):
     if form == "8863":                                       # three boxes, no dashes
         use.pop("w_ssn", None)
         use.update({"p1:w2": digits[:3], "p1:w3": digits[3:5], "p1:w4": digits[5:]} if digits else {})
+    elif form == "8995":
+        use = {new: use[old] for old, new in (("w_name", "w1"), ("w_ssn", "w2")) if use.get(old)}
     elif form == "5695" and digits:                          # one box per digit
         use["w_ssn"] = digits
     return use
@@ -504,7 +484,7 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
             more = {k: v for k, v in given.items() if k not in ("w_name", "w_ssn")} if form in unused else {}
             identity = _identity(form, names, given, joint)
             values = attached.join(form, values, {**more, **identity})
-            if not any(key == "w_name" and text for (_, key), text in values.items()):
+            if not any(key == ("w1" if form == "8995" else "w_name") and text for (_, key), text in values.items()):
                 open_items.append(f"{attached.title(form)}: the name at the top is blank.")
         finished.append((form, values))
 
@@ -516,9 +496,7 @@ def build(result, template_dir, *, copy="client", detail=None, header=None, form
     worksheets = []
     if "capital_loss_carryover" in result["trace"]:
         worksheets.append(("Capital loss carryover", _loss_page(result["trace"])))
-    if "Form 8995" in missing and result["trace"].get("qbi", {}).get("form") == "8995":
-        worksheets.append(("Form 8995 lines", _qbi_page(result["trace"])))
-    omitted = [{"document": name, "why": _why(name, folder, [n.removesuffix(" lines") for n, _ in worksheets])}
+    omitted = [{"document": name, "why": _why(name, folder)}
                for name in missing]
     if require_complete and (omitted or open_items):
         _refuse("the set is not complete: " + "; ".join([f"{o['document']} ({o['why']})" for o in omitted] + open_items))

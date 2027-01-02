@@ -22,7 +22,7 @@ ZERO = Decimal("0.00")
 # Attachment sequence numbers printed at the top right of each pinned 2026 form.
 SEQUENCE = {"1040": 0, "1040s1": 1, "1040s2": 2, "1040s3": 3, "1040sb": 8, "1040sc": 9, "1040sd": 12, "1040se": 13,
             "1040sf": 14, "1040sse": 17, "2441": 21, "4137": 24, "4684": 26, "5329": 29, "6251": 32, "4835": 37,
-            "8839": 38, "1040sei": 43, "1040s8": 47, "8606": 48, "8863": 50, "4952": 51, "8889": 52, "8880": 54,
+            "8839": 38, "1040sei": 43, "1040s8": 47, "8606": 48, "8863": 50, "4952": 51, "8889": 52, "8880": 54, "8995": 55,
             "8919": 61, "461": 64, "8941": 65, "6252": 67, "8959": 71, "5695": 75, "8824": 109, "8829": 176, "8801": 801,
             "8582": 858}
 TITLES = {"1040": "Form 1040", "1040s1": "Schedule 1 (Form 1040)", "1040s2": "Schedule 2 (Form 1040)",
@@ -35,7 +35,8 @@ SOURCES = {"schedule_b": "1040sb", "schedule_c": "1040sc", "schedule_e": "1040se
            "form2441": "2441", "form4137": "4137", "form4684_b": "4684", "form5329": "5329", "form4835": "4835",
            "form8839": "8839", "form8606": "8606", "form4952": "4952", "form8880": "8880", "form8919": "8919",
            "form461": "461", "form8941": "8941", "form6252": "6252", "form8959": "8959", "form5695": "5695",
-           "form8824": "8824", "form8829": "8829", "form8801": "8801", "form8582": "8582"}
+           "form8824": "8824", "form8829": "8829", "form8801": "8801", "form8582": "8582",
+           "qbi": "8995"}
 # These ask for one person's name, so a joint return's two names may not be copied onto them.
 ONE_PERSON = {"1040sc", "1040sf", "1040sse", "4137", "5329", "8606", "8889", "8919"}
 
@@ -57,6 +58,7 @@ SUMS = {
                ("33", dict.fromkeys(_F, 1))],
     "1040se": [(f"20{c}", {f"{line}{c}": 1 for line in _E}) for c in ("", ".B", ".C")]
               + [(f"21{c}", {f"3{c}": 1, f"4{c}": 1, f"20{c}": -1}) for c in ("", ".B", ".C")],
+    "8995": [("2", {f"w{n}": 1 for n in (5, 8, 11, 14, 17)})],
     "4835": [("7", dict.fromkeys(INCOME_LINES, 1)), ("31", dict.fromkeys(EXPENSE_LINES, 1))],
 }
 # Boxes the form asks for that no calculator keeps: any one key of a group is enough.
@@ -75,6 +77,7 @@ NEEDED = {
     "2441": {"care provider (line 1)": ("1a.1",), "provider number (line 1c)": ("1c.1",),
              "qualifying person (line 2)": ("2.1.first",), "person's number (line 2)": ("2.1.ssn",),
              "earned income (line 4)": ("4",), "adjusted gross income (line 7)": ("7",)},
+    "8995": {"business name (line 1i)": ("w3",), "taxpayer number (line 1i)": ("w4",), "business income (line 1i)": ("w5",)},
     "8839": {"child (line 1)": ("1.1.first",), "child's number (line 1)": ("1.1.ssn",)},
 }
 
@@ -111,6 +114,14 @@ def form_lines(form, result):
             return {}                          # only the Schedule 2 amounts; its "5" and "18" are not Form 5329 lines
         out = {k: v for k, v in lines.items() if re.fullmatch(r"\d+[a-z]?", k)}
         return {k: _cents(v) for k, v in out.items()}
+    if form == "8995":
+        if result.get("form") != "8995":
+            return {}                          # over the income limit: Form 8995-A
+        out = {k: _cents(v) for k, v in result["line_candidates"].items()}
+        for k in ("3", "7", "18", "19"):       # the form prints brackets around these losses
+            loss = money(out.pop(k))
+            out.update({k: _cents(abs(loss))} if loss else {})
+        return out
     out = calculation_lines(result)
     if form == "4952":
         out = {k: _cents(v) for k, v in result.items() if re.fullmatch(r"\d+[a-z]?", k)} or out
@@ -257,7 +268,8 @@ def _open(form, values, copies, number):
     have = {key for (_, key), text in values.items() if text}
     label = title(form) + (f" copy {number}" if copies > 1 else "")
     amounts = {"1040sb": {"payers of interest (line 1)": "2", "payers of dividends (line 5)": "6"},
-               "1040sc": {"expense detail (lines 8 to 27b)": "28"}, "1040sf": {"expense detail (lines 10 to 32f)": "33"}}
+               "1040sc": {"expense detail (lines 8 to 27b)": "28"}, "1040sf": {"expense detail (lines 10 to 32f)": "33"},
+               "8995": dict.fromkeys(NEEDED["8995"], "2")}
     out = []
     for what, keys in NEEDED.get(form, {}).items():
         total = amounts.get(form, {}).get(what)
@@ -299,4 +311,4 @@ def attachments(result, entries=None):
     return parts, open_items, entries
 
 
-assert set(SOURCES.values()) <= set(CALCULATOR_FORMS)
+assert set(SOURCES.values()) <= {*CALCULATOR_FORMS, "8995"}

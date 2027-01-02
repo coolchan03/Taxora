@@ -10,7 +10,7 @@ Updated by the loop after each verified change.
 ## 2027-01-01 status
 - DONE (review copies): whole 2026 Form 1065 and Form 1120-S sets; the 2026 Form 1040 set with its supporting forms; Form 8889 for 2026 part-year, mixed and age 55 coverage; Form 6251 line 4 for 2026 married filing separately.
 - DONE: federal, state or local choice and split for each 2025 item, in both apps.
-- PARTIAL: 2026 Form 8995 (calculated and listed on a worksheet page; no official PDF on hand), Form 3800 (provisional).
+- PARTIAL: 2026 Form 8995 (calculated and printed on the official form; no statement for more than five businesses), Form 3800 (provisional).
 - DONE: 2026 entries saved in the client file; names, address and dependents screen for the 2026 Form 1040 set; screens for every part of the 2026 Form 1065 and 1120-S sets.
 - TODO: Form 8993 for 2026, 2026 state returns. Source status is not counted as verified for the six files that were read but not pinned.
 

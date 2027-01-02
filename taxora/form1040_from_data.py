@@ -637,7 +637,10 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
     line13a = 0
     if qbi is not None:
         q = _keys("qbi", qbi, ("trades", "reit_ptp", "reit_ptp_loss_carryforward", "qbi_loss_carryforward",
-                              "dpad"))
+                              "qbi_loss_carryforward_active", "dpad"))
+        active_loss = q.get("qbi_loss_carryforward_active")
+        _need(active_loss is None or tax_year == 2026, "qbi_loss_carryforward_active applies to 2026 only.")
+        active_loss = None if active_loss is None else _c(active_loss)
         trades = list(q.get("trades") or ())
         _need(trades or _c(q.get("reit_ptp", "0"), True), "qbi needs trades or REIT/PTP income.")
         _need(all(type(t) is dict and "qbi" in t for t in trades), "Each trade must supply QBI.")
@@ -656,7 +659,8 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
             w = qbi_workpaper(before, qdiv, netcg, business, _c(q.get("reit_ptp", "0"), True),
                               _c(q.get("qbi_loss_carryforward", "0")),
                               _c(q.get("reit_ptp_loss_carryforward", "0")), filing_status, True, year=tax_year,
-                              active=deductions_2026.active_income(trades, [_c(t["qbi"], True) for t in trades])
+                              active=deductions_2026.active_income(trades, [_c(t["qbi"], True) for t in trades],
+                                                                   _c(q.get("qbi_loss_carryforward", "0")), active_loss)
                               if tax_year == 2026 else None)
             line13a = _c(w["deduction"])
             trace["qbi"] = dict(w, form="8995")
@@ -671,7 +675,7 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
                           reit_ptp_carryforward=usd(-_c(q.get("reit_ptp_loss_carryforward", "0"))),
                           net_capital_gain_and_qualified_dividends=usd(qdiv + netcg),
                           dpad=q.get("dpad", "0"), qbi_loss_carryforward=q.get("qbi_loss_carryforward", "0"),
-                          tax_year=tax_year)
+                          tax_year=tax_year, qbi_loss_carryforward_active=active_loss)
             line13a = _c(w["lines"]["41" if tax_year == 2026 else "39"])
             trace["qbi"] = dict(w, form="8995-A")
     line13a = override("13a", line13a)
@@ -1010,10 +1014,11 @@ def form1040_from_data(*, filing_status, lines, itemized, schedule_a_line7=None,
         if "qbi" in trace:
             info = trace["qbi"]["minimum_2026"]
             if info["needs_review"]:
-                checks.append("Review material participation before relying on QBI or the tax total.")
+                checks.append("Review material participation, and how much of last year's business loss came from a "
+                              "business the owner materially participated in, before relying on QBI or the tax total.")
             simple = trace["qbi"]["form"] == "8995"
             out["draft_qbi_layout"] = not simple
-            out["qbi_warning"] = ("Provisional 2026 QBI: Form 8995 is final, but its 2026 instructions are still a draft."
+            out["qbi_warning"] = ("Provisional 2026 QBI: Form 8995 is final, but the 2026 Form 1040 instructions are not."
                                   if simple else "Provisional 2026 QBI: Form 8995-A and its instructions are not final.")
         if checks:
             out["calculation_blockers"] = checks

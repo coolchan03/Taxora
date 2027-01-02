@@ -435,12 +435,12 @@ show that line.
 | `form8582_allocation.py` | 82 | `Form8582Error` | Form 8582 | n/a | n/a | class | Activity {}: kind must be rental or other. |
 | `form8582_allocation.py` | 86 | `Form8582Error` | Form 8582 | n/a | n/a | class | Activity {}: prior unallowed loss must be positive. |
 | `form8995a.py` | 61 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Filing status must be single, mfj, hoh or mfs. |
-| `form8995a.py` | 114 | `Form8995AError` | Form 8995-A | n/a | n/a | class | At least one trade or business, or REIT dividends, is required. |
-| `form8995a.py` | 119 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Line 38 (DPAD) cannot be negative. |
-| `form8995a.py` | 122 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Line 34 cannot be negative. |
-| `form8995a.py` | 127 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Enter the qualified business loss carryforward as a positive amount. |
+| `form8995a.py` | 115 | `Form8995AError` | Form 8995-A | n/a | n/a | class | At least one trade or business, or REIT dividends, is required. |
+| `form8995a.py` | 120 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Line 38 (DPAD) cannot be negative. |
+| `form8995a.py` | 123 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Line 34 cannot be negative. |
+| `form8995a.py` | 128 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Enter the qualified business loss carryforward as a positive amount. |
 | `form8995a.py` | 53 | `Form8995AError` | Form 8995-A | n/a | n/a | class | Unknown filing status for Form 8995-A. |
-| `individual_attachments_2026.py` | 83 | `PrintSetError` | Print set | n/a | n/a | class | 2026 {}: {} |
+| `individual_attachments_2026.py` | 86 | `PrintSetError` | Print set | n/a | n/a | class | 2026 {}: {} |
 | `individual_schedules_2_3.py` | 42 | `ScheduleError` | Schedule 2/3 (Form 1040) | n/a | n/a | class | Schedules 2 and 3 are not built for tax year {}; use 2024, 2025 or 2026. |
 | `individual_schedules_2_3.py` | 74 | `ScheduleError` | Schedule 2/3 (Form 1040) | n/a | n/a | class | Unknown schedule line {}. |
 | `individual_schedules_2_3.py` | 77 | `ScheduleError` | Schedule 2/3 (Form 1040) | n/a | n/a | class | Line {} cannot be negative. |

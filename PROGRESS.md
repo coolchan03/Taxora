@@ -1,5 +1,13 @@
 # Taxora progress
 
+## 2027-01-02: the official 2026 Form 8995 in the 2026 Form 1040 review set
+
+- **The form replaces the worksheet page.** Loss lines 3, 7, 18 and 19 print without a minus sign inside the form's own brackets. Business names, numbers and amounts are entered, must add up to line 2, and are listed as open items when blank. A return over the income limit is now named as needing Form 8995-A, not Form 8995.
+- **Checked:** 12,500.50 of income less 5,000 carried over, with 100 of REIT dividends, gives 1,520.10 on line 17 by hand and on the page, which was rendered and looked at.
+
+- **Fixed: the 2026 $400 minimum deduction.** A business loss carried over from last year now lowers active income in the $1,000 test, as the final line 16 instructions say. Before, 1,500 of income with a 5,000 active loss carried over still got $400; it now gets zero. When the loss could decide the test and its active part isn't given, the result asks for it. The final instructions (Dec 22, 2026) were read as a stored copy.
+- Not built: the statement Form 8995 needs for more than five businesses.
+
 ## 2027-01-02: a 2026 Form 1120-H to mail
 
 - **`taxora/hoa_2026.py`** drafts and approves a simple 2026 association return on the official 2026 form, with statements for lines 7 and 15. Hand figures: 1,000 of interest less 100 of repairs gives 240 of tax. The IRS 2026 test return gives the same lines. Filled pages were rendered and looked at.

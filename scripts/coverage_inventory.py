@@ -167,8 +167,6 @@ def federal_2026():
             package = "whole-return review set"
         elif form in in_set:
             package = "in the 2026 Form 1040 review set"
-        elif form == "8995":
-            package = "lines print on a worksheet page; the form is listed as left out"
         else:
             package = "single form review copy" if mapped != "no map" else "not printed; named as left out when a return needs it"
         screen = screens.get(form)

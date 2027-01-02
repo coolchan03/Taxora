@@ -97,10 +97,11 @@ def _schedule_c(qbis, carryforward):
 
 def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carryforward,
               net_capital_gain_and_qualified_dividends, dpad, qbi_loss_carryforward="0.00",
-              tax_year=2025) -> dict:
+              tax_year=2025, qbi_loss_carryforward_active=None) -> dict:
     """Form 8995-A (2024 or 2025 rules). Each trade: qbi (signed), w2, ubia, sstb (bool), and for a cooperative
     patron patron_qbi / patron_w2 (Schedule D lines 2 and 4). `qbi_loss_carryforward` is the prior-year
     qualified business net loss carryforward entered as a positive amount (Schedule C line 2).
+    `qbi_loss_carryforward_active` is its part from businesses the owner materially participated in, in cents (2026).
     `dpad` is the cooperative's section 199A(g) amount for line 38.
     Tax year 2026 uses the 2026 thresholds with PROVISIONAL 2025 form mechanics (owner direction
     2026-12-25). The result is marked ``provisional_2026`` and must be changed when the final 2026
@@ -218,7 +219,8 @@ def form8995a(*, trades, taxable_income, filing_status, reit_ptp, reit_ptp_carry
     if tax_year == 2026:
         result = provisional_2026.mark(result, "f8995a")
         from taxora.deductions_2026 import active_income, minimum
-        active = active_income([p[3] for p in prepared], [int(q * 100) for q in qbis])
+        active = active_income([p[3] for p in prepared], [int(q * 100) for q in qbis], int(carry * 100),
+                               qbi_loss_carryforward_active)
         info = minimum(int(line39 * 100), active)
         result["minimum_2026"] = info
         result["threshold_tax_year"] = 2026

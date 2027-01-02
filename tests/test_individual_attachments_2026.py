@@ -218,17 +218,42 @@ class Package(unittest.TestCase):
         self.assertEqual(p26._form8889(r["trace"]["form8889"][0])[1], ((1, "1.family"), (1, "17a")))
         self.assertNotIn("Form 8889", str(manifest["omitted"]))
 
-    def test_qbi_lines_print_on_a_worksheet_page(self):
-        # $10,000 of QBI: lines 2, 4, 15 and 17 of the final 2026 Form 8995 order.
-        r = one(qbi={"trades": [{"qbi": "10000", "materially_participates": True}]})
-        pdf, manifest = p26.build(r, print_2026.REFERENCE_DIR)
-        sheet = next(w for w in manifest["workpapers"] if w["name"].startswith("Form 8995"))
-        text = PdfReader(BytesIO(pdf)).pages[sheet["page"] - 1].extract_text()
-        self.assertRegex(text, r"2\. Total qualified business income.*10,000\.00")
-        self.assertRegex(text, r"16\. Minimum deduction.*400\.00")
-        self.assertRegex(text, r"17\. Qualified business income deduction.*2,000\.00")
-        why = next(o["why"] for o in manifest["omitted"] if o["document"] == "Form 8995")
-        self.assertIn("final on irs.gov", why)
+    def qbi_form(self, qbi, **kw):
+        r = one(qbi=qbi)
+        pdf, manifest = p26.build(r, print_2026.REFERENCE_DIR, **kw)
+        at_page = next(i for i, page in enumerate(PdfReader(BytesIO(pdf)).pages)
+                       if "Qualified Business Income Deduction" in page.extract_text() and "Form 8995" in page.extract_text()
+                       and "Simplified Computation" in page.extract_text())
+        parts, items, _ = at.attachments(r, kw.get("entries"))
+        lines = next({key: text for (_, key), text in values.items()} for form, values, _ in parts if form == "8995")
+        return PdfReader(BytesIO(pdf)).pages[at_page].extract_text(), lines, manifest
+
+    def test_qbi_prints_on_the_official_form_8995(self):
+        # $10,000 of QBI: 20% is $2,000, over the $400 minimum on line 16.
+        text, lines, manifest = self.qbi_form(
+            {"trades": [{"qbi": "10000", "materially_participates": True}]}, header=dict(NAMES),
+            entries={"8995": {"w3": "Sample Design", "w4": "000-11-2222", "w5": "10000.00"}})
+        self.assertEqual({k: lines[k] for k in ("2", "4", "5", "11", "14", "15", "16", "17")},
+                         {"2": "10000.00", "4": "10000.00", "5": "2000.00", "11": "33900.00", "14": "6780.00",
+                          "15": "2000.00", "16": "400.00", "17": "2000.00"})
+        self.assertNotIn("3", lines)                        # the form prints its own brackets around losses
+        for word in ("Pat Sample", "Sample Design"):
+            self.assertIn(word, text)
+        self.assertNotIn("Form 8995", str(manifest["omitted"]))
+        self.assertNotIn("Form 8995", str(manifest["open_items"]))
+
+    def test_form_8995_loss_lines_drop_the_minus_sign(self):
+        _, lines, _ = self.qbi_form({"trades": [{"qbi": "1000", "materially_participates": True}],
+                                     "qbi_loss_carryforward": "5000"})
+        self.assertEqual((lines["3"], lines["4"], lines["18"]), ("5000.00", "0.00", "4000.00"))
+
+    def test_form_8995_asks_for_each_business_and_its_line_1_must_add_up(self):
+        _, _, manifest = self.qbi_form({"trades": [{"qbi": "10000"}]})
+        items = str(manifest["open_items"])
+        for word in ("business name (line 1i)", "taxpayer number (line 1i)", "business income (line 1i)", "Form 8995 line 16"):
+            self.assertIn(word, items)
+        with self.assertRaisesRegex(PrintSetError, "line 2"):
+            self.qbi_form({"trades": [{"qbi": "10000"}]}, entries={"8995": {"w5": "9000.00"}})
 
     def test_itemized_return_names_schedule_a(self):
         from taxora.form1040_from_data import form1040_from_data
